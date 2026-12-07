@@ -191,9 +191,89 @@ async function renderTicketVerification(ticketId){
     ? `<div class="status"><b>Valid Football Empire membership</b><p>Ticket: <b>${esc(d.ticketId)}</b></p><p>Package: <b>${esc(d.packageName)}</b></p><p>Status: APPROVED</p></div>`
     : `<div class="status"><b>Ticket is not currently valid.</b><p>Ticket: ${esc(d.ticketId)}</p><p>Status: ${esc(d.status.toUpperCase())}</p></div>`;
 }
-$("lookup").onclick=async()=>{try{let d=await api("/api/orders/"+encodeURIComponent($("lookupId").value.trim()));let status=d.status.toUpperCase();let s=`<div class="ticket-shell"><div class="membership-card ${esc(d.package_id)}"><div class="ticket-top"><div class="ticket-brand">FOOTBALL <span>EMPIRE</span><div class="ticket-kicker" style="margin-top:5px">DIGITAL MEMBERSHIP PASS</div></div><div class="ticket-tag">OFFICIAL MEMBER</div></div><div class="ticket-main"><div><div class="ticket-kicker">MEMBERSHIP TIER</div><div class="ticket-tier">${esc(({regular:"Regular",vip:"VIP",vvip:"VVIP"})[d.package_id]||d.package_id)}</div><div class="ticket-label">MEMBER NAME</div><div class="ticket-name">${esc(d.customer_name||d.customerName||"Football Empire Member")}</div><div class="ticket-label">TICKET NUMBER</div><div class="ticket-id">${esc(d.ticket_id||"PENDING APPROVAL")}</div></div><div class="ticket-qr" id="ticketQr">${d.ticket_id?"":"<span style='color:#667085;font-size:11px;text-align:center'>QR available after approval</span>"}</div></div><div class="ticket-bottom"><span>THE WORLD OF FOOTBALL IN ONE PLACE</span><span class="ticket-state ${status==="REVOKED"||status==="REJECTED"?"revoked":""}">${esc(status)}</span></div></div><div class="ticket-help">Keep this digital pass safe. Show the QR code when asked to verify your membership. Only an APPROVED ticket is valid. A QR code does not replace the WhatsApp group administrator's approval.</div></div>`;
-if(d.ticket_id){const verifyUrl=location.origin+"/?ticket="+encodeURIComponent(d.ticket_id);if(d.groupLink&&status==="APPROVED")s+=`<div class="ticket-actions"><a class="btn" href="${esc(d.groupLink)}" target="_blank" rel="noopener">Request to join WhatsApp group</a></div><p class="muted">Your payment is approved. You must still be approved by the group admin.</p>`;s+=`<h3>Your membership tips</h3>`+(d.tips&&d.tips.length?d.tips.map(t=>`<div class="tip"><b>${esc(t.title)}</b><p>${esc(t.body)}</p></div>`).join(""):"<p>No tips have been published for your membership yet.</p>");setTimeout(()=>{if(window.QRCode&&$("ticketQr"))new QRCode($("ticketQr"),{text:verifyUrl,width:124,height:124,correctLevel:QRCode.CorrectLevel.M})},0)}else if(status==="rejected")s+="<p>Please contact support if you believe this decision is incorrect.</p>";$("lookupResult").innerHTML=`<div class="status">${s}</div>`}catch(e){$("lookupResult").textContent=e.message}};
-const ticketFromUrl=new URLSearchParams(location.search).get("ticket");
+  
+$("lookup").onclick=async()=>{
+  try{
+    let d=await api("/api/orders/"+encodeURIComponent($("lookupId").value.trim()));
+    let status=d.status.toUpperCase();
+
+    let s=`<div class="ticket-shell">
+      <div class="membership-card ${esc(d.package_id)}">
+        <div class="ticket-top">
+          <div class="ticket-brand">FOOTBALL <span>EMPIRE</span>
+            <div class="ticket-kicker" style="margin-top:5px">DIGITAL MEMBERSHIP PASS</div>
+          </div>
+          <div class="ticket-tag">OFFICIAL MEMBER</div>
+        </div>
+        <div class="ticket-main">
+          <div>
+            <div class="ticket-kicker">MEMBERSHIP TIER</div>
+            <div class="ticket-tier">${esc(({regular:"Regular",vip:"VIP",vvip:"VVIP"})[d.package_id]||d.package_id)}</div>
+            <div class="ticket-label">MEMBER NAME</div>
+            <div class="ticket-name">${esc(d.customer_name||"Football Empire Member")}</div>
+            <div class="ticket-label">TICKET NUMBER</div>
+            <div class="ticket-id">${esc(d.ticket_id||"PENDING APPROVAL")}</div>
+          </div>
+          <div class="ticket-qr" id="ticketQr">
+            ${d.ticket_id?"":"<span style='color:#667085;font-size:11px;text-align:center'>QR available after approval</span>"}
+          </div>
+        </div>
+        <div class="ticket-bottom">
+          <span>THE WORLD OF FOOTBALL IN ONE PLACE</span>
+          <span class="ticket-state ${status==="REVOKED"||status==="REJECTED"?"revoked":""}">${esc(status)}</span>
+        </div>
+      </div>
+      <div class="ticket-help">Keep this digital pass safe. Only an APPROVED ticket is valid.</div>
+    </div>`;
+
+    if(status==="APPROVED" && d.purchasedTicket){
+      const t=d.purchasedTicket;
+
+      s+=`<div class="tip">
+        <h3>Your Purchased Football Ticket</h3>
+        <p><b>${esc(t.title)}</b></p>
+        <p>Ticket code: <b>${esc(t.ticketCode)}</b></p>
+        <h4>Your selections</h4>
+        <pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(t.selections)}</pre>
+        ${t.screenshotUrl?`<p><a class="btn" href="${esc(t.screenshotUrl)}" target="_blank" rel="noopener">View Original Ticket Screenshot</a></p>`:""}
+      </div>`;
+
+      if(d.groupLink){
+        s+=`<div class="ticket-actions">
+          <a class="btn" href="${esc(d.groupLink)}" target="_blank" rel="noopener">Request to join WhatsApp group</a>
+        </div>
+        <p class="muted">Your payment is approved. The group administrator must still approve your request.</p>`;
+      }
+    }else if(status==="APPROVED"){
+      s+="<p>Your payment is approved, but the purchased ticket details are not available. Please contact support.</p>";
+    }else if(status==="REJECTED"){
+      s+="<p>Your payment was rejected. Please contact support if you believe this decision is incorrect.</p>";
+    }else if(status==="REVOKED"){
+      s+="<p>This ticket has been revoked and access is no longer available.</p>";
+    }else{
+      s+="<p>Your payment is awaiting manual verification.</p>";
+    }
+
+    if(d.ticket_id){
+      const verifyUrl=location.origin+"/?ticket="+encodeURIComponent(d.ticket_id);
+      setTimeout(()=>{
+        if(window.QRCode && $("ticketQr")){
+          new QRCode($("ticketQr"),{
+            text:verifyUrl,
+            width:124,
+            height:124,
+            correctLevel:QRCode.CorrectLevel.M
+          });
+        }
+      },0);
+    }
+
+    $("lookupResult").innerHTML=`<div class="status">${s}</div>`;
+  }catch(e){
+    $("lookupResult").textContent=e.message;
+  }
+};
+  
 if(ticketFromUrl){renderTicketVerification(ticketFromUrl).catch(e=>{$("ticketVerify").classList.remove("hidden");$("ticketVerifyResult").textContent=e.message})}
 
 $("login").onclick=async()=>{try{await api("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:$("adminPassword").value})});$("adminLogin").classList.add("hidden");$("adminArea").classList.remove("hidden");adminLoad();loadAdminTickets()}catch(e){alert(e.message)}};
