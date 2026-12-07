@@ -88,7 +88,8 @@ async function load(){
     ? d.tips.map(t=>`<div class="tip"><b>${esc(t.title)}</b><p class="muted">${esc(t.body)}</p></div>`).join("")
     : "No public tips posted yet.";
 
-  const ticketList=$("publicTickets");
+  
+const ticketList=$("publicTickets");
   if(ticketList){
     ticketList.innerHTML=d.tickets&&d.tickets.length
       ? d.tickets.map(t=>`
@@ -96,11 +97,15 @@ async function load(){
           <b>${esc(t.title)}</b>
           <p class="muted">${esc(t.package_id.toUpperCase())}</p>
           <p class="muted">Ticket code: ${esc(t.ticket_code)}</p>
+          <button class="btn" onclick="chooseTicket('${esc(t.id)}','${esc(t.package_id)}','${esc(t.title)}')">
+            Buy this ticket
+          </button>
         </div>
       `).join("")
       : "No tickets currently available.";
   }
   }
+  
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function choose(id,name,price){let d=await api("/api/payment-details",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({packageId:id})});$("payment").classList.remove("hidden");$("chosen").textContent=name;$("amount").textContent="Amount payable: KES "+price.toLocaleString();$("mpesa").textContent=d.phone;$("packageId").value=id;$("orderResult").classList.add("hidden");$("payment").scrollIntoView({behavior:"smooth"})}
 $("copy").onclick=()=>navigator.clipboard.writeText($("mpesa").textContent).then(()=>$("copy").textContent="Copied!");
