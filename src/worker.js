@@ -29,24 +29,16 @@ async function route(req, env) {
     return json({phone:await setting(env,"mpesa_phone"),amount:pkg.price});
   }
   if (p==="/api/orders" && method==="POST") {
-    const form=await req.formData();
-    const name=String(form.get("name")||"").trim(), phone=String(form.get("phone")||"").trim();
-    const packageId=String(form.get("packageId")||""), code=String(form.get("transactionCode")||"").trim();
-    const proof=form.get("proof");
+    const form=await bodyJSON(req);
+    const name=String(form.name||"").trim(), phone=String(form.phone||"").trim();
+    const packageId=String(form.packageId||""), code=String(form.transactionCode||"").trim();
     const pkg=await env.DB.prepare("SELECT id,price FROM packages WHERE id=?").bind(packageId).first();
-    if(!name||!phone||!pkg||(!code && !(proof instanceof File && proof.size))) return json({error:"Enter your details and provide a transaction code or screenshot."},400);
-    if(proof instanceof File && proof.size) {
-      if(proof.size>5*1024*1024 || !["image/jpeg","image/png","image/webp"].includes(proof.type)) return json({error:"Screenshot must be JPG, PNG or WEBP and under 5 MB."},400);
-    }
+    if(!name||name.length>80||!phone||phone.length>20||!pkg) return json({error:"Enter your name and phone number, then choose a valid package."},400);
+    if(code.length>30) return json({error:"M-Pesa transaction code must be 30 characters or fewer."},400);
     const id="FE-"+rand(5).toUpperCase(), stamp=now();
-    let proofKey=null;
-    if(proof instanceof File && proof.size) {
-      proofKey=`proofs/${id}-${rand(3)}`;
-      await env.PAYMENTS.put(proofKey,proof.stream(),{httpMetadata:{contentType:proof.type}});
-    }
-    await env.DB.prepare("INSERT INTO orders(id,customer_name,phone,package_id,amount,transaction_code,proof_key,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'pending',?,?)")
-      .bind(id,name,phone,packageId,pkg.price,code||null,proofKey,stamp,stamp).run();
-    return json({id,status:"pending"});
+    await env.DB.prepare("INSERT INTO orders(id,customer_name,phone,package_id,amount,transaction_code,proof_key,status,created_at,updated_at) VALUES(?,?,?,?,?,?,NULL,'pending',?,?)")
+      .bind(id,name,phone,packageId,pkg.price,code||null,stamp,stamp).run();
+    return json({id,status:"pending",packageId,amount:pkg.price,customerName:name,phone,transactionCode:code});
   }
   if (p.startsWith("/api/orders/") && method==="GET") {
     const id=decodeURIComponent(p.split("/").pop());
@@ -88,15 +80,7 @@ async function route(req, env) {
     }
     if(p==="/api/admin/orders" && method==="GET") {
       const rows=await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 300").all();
-      return json(rows.results.map(({proof_key,...o})=>({...o,hasProof:!!proof_key})));
-    }
-    if(p.startsWith("/api/admin/proof/") && method==="GET") {
-      const id=decodeURIComponent(p.split("/").pop());
-      const o=await env.DB.prepare("SELECT proof_key FROM orders WHERE id=?").bind(id).first();
-      if(!o?.proof_key) return json({error:"No screenshot found."},404);
-      const obj=await env.PAYMENTS.get(o.proof_key);
-      if(!obj) return json({error:"Screenshot unavailable."},404);
-      return new Response(obj.body,{headers:{"content-type":obj.httpMetadata?.contentType||"application/octet-stream","cache-control":"no-store"}});
+      return json(rows.results.map(({proof_key,...o})=>o));
     }
     if(p.startsWith("/api/admin/orders/") && method==="POST") {
       const id=decodeURIComponent(p.split("/").pop()), {decision}=await bodyJSON(req);
