@@ -1,0 +1,19 @@
+name = "football-empire"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "football-empire-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "PAYMENTS"
+bucket_name = "football-empire-payments"
+
+[vars]
+SITE_NAME = "Football Empire"
