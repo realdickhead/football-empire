@@ -107,9 +107,83 @@ const ticketList=$("publicTickets");
   }
   
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function choose(id,name,price){let d=await api("/api/payment-details",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({packageId:id})});$("payment").classList.remove("hidden");$("chosen").textContent=name;$("amount").textContent="Amount payable: KES "+price.toLocaleString();$("mpesa").textContent=d.phone;$("packageId").value=id;$("orderResult").classList.add("hidden");$("payment").scrollIntoView({behavior:"smooth"})}
+
+function choose(id,name,price){
+  alert("Please choose an available football ticket below before making payment.");
+}
+
+async function chooseTicket(ticketId,packageId,title){
+  try{
+    const d=await api("/api/payment-details",{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({packageId,ticketId})
+    });
+
+    $("orderForm").dataset.ticketId=ticketId;
+    $("payment").classList.remove("hidden");
+    $("chosen").textContent=title+" ("+packageId.toUpperCase()+")";
+    $("amount").textContent="Amount payable: KES "+d.amount.toLocaleString();
+    $("mpesa").textContent=d.phone;
+    $("packageId").value=packageId;
+    $("orderResult").classList.add("hidden");
+    $("payment").scrollIntoView({behavior:"smooth"});
+  }catch(err){
+    alert(err.message);
+  }
+  }
+  
 $("copy").onclick=()=>navigator.clipboard.writeText($("mpesa").textContent).then(()=>$("copy").textContent="Copied!");
-$("orderForm").onsubmit=async e=>{e.preventDefault();const payload={name:$("name").value.trim(),phone:$("phone").value.trim(),packageId:$("packageId").value,transactionCode:$("code").value.trim()};try{let d=await api("/api/orders",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});const message=`Hello Football Empire. I have made payment for my betting tips membership.\nOrder reference: ${d.id}\nName: ${d.customerName}\nPhone: ${d.phone}\nPackage: ${d.packageId.toUpperCase()}\nAmount: KES ${d.amount}\nM-Pesa transaction code: ${d.transactionCode||"I will attach my M-Pesa screenshot"}\nPlease verify my payment. I am attaching my M-Pesa screenshot.`;const wa=(supportLink||"https://wa.me/message/ALWPI6S4AYACB1")+"?text="+encodeURIComponent(message);$("orderResult").classList.remove("hidden");$("orderResult").innerHTML=`<b>Order created: ${esc(d.id)}</b><p>Save this reference. Your payment is pending manual verification.</p><p>Next, tap the WhatsApp button, attach your M-Pesa screenshot in the chat, and press Send. You must send the message yourself.</p><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Send payment screenshot on WhatsApp</a>`;$("orderForm").reset();$("packageId").value=d.packageId}catch(err){alert(err.message)}};
+
+$("orderForm").onsubmit=async e=>{
+  e.preventDefault();
+
+  const payload={
+    name:$("name").value.trim(),
+    phone:$("phone").value.trim(),
+    packageId:$("packageId").value,
+    ticketId:$("orderForm").dataset.ticketId||"",
+    transactionCode:$("code").value.trim()
+  };
+
+  if(!payload.ticketId){
+    alert("Please select a football ticket first.");
+    return;
+  }
+
+  try{
+    let d=await api("/api/orders",{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify(payload)
+    });
+
+    const message=`Hello Football Empire. I have made payment for my selected football ticket.
+Order reference: ${d.id}
+Name: ${d.customerName}
+Phone: ${d.phone}
+Package: ${d.packageId.toUpperCase()}
+Ticket ID: ${d.ticketId}
+Amount: KES ${d.amount}
+M-Pesa transaction code: ${d.transactionCode||"I will attach my M-Pesa screenshot"}
+Please verify my payment. I am attaching my M-Pesa screenshot.`;
+
+    const wa=(supportLink||"https://wa.me/message/ALWPI6S4AYACB1")+"?text="+encodeURIComponent(message);
+
+    $("orderResult").classList.remove("hidden");
+    $("orderResult").innerHTML=`<b>Order created: ${esc(d.id)}</b>
+      <p>Save this reference. Your payment is pending manual verification.</p>
+      <p>Next, tap the WhatsApp button, attach your M-Pesa screenshot in the chat, and press Send. You must send the message yourself.</p>
+      <a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Send payment screenshot on WhatsApp</a>`;
+
+    $("orderForm").reset();
+    delete $("orderForm").dataset.ticketId;
+    $("packageId").value=d.packageId;
+  }catch(err){
+    alert(err.message);
+  }
+};
+  
 async function renderTicketVerification(ticketId){
   const d=await api("/api/tickets/"+encodeURIComponent(ticketId));
   $("ticketVerify").classList.remove("hidden");
