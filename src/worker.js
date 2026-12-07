@@ -57,7 +57,7 @@ async function route(req, env) {
 
   if (p.startsWith("/api/orders/") && method==="GET") {
     const id=decodeURIComponent(p.split("/").pop());
-    const o=await env.DB.prepare("SELECT id,package_id,amount,status,ticket_id,created_at FROM orders WHERE id=?").bind(id).first();
+    const o=await env.DB.prepare("SELECT id,customer_name,package_id,amount,status,ticket_id,created_at FROM orders WHERE id=?").bind(id).first();
     if(!o) return json({error:"Order not found."},404);
     if(o.status==="approved") {
       o.groupLink=await setting(env,"whatsapp_group_link");
