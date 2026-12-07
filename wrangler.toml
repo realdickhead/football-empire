@@ -11,9 +11,7 @@ binding = "DB"
 database_name = "football-empire-db"
 database_id = "a91dd5ad-7d3f-424f-8428-152a70455a8f"
 
-[[r2_buckets]]
-binding = "PAYMENTS"
-bucket_name = "football-empire-payments"
+
 
 [vars]
 SITE_NAME = "Football Empire"
