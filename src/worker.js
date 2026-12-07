@@ -141,18 +141,38 @@ async function route(req, env) {
     return json({valid:row.status==="approved",ticketId:row.ticket_id,packageId:row.package_id,packageName:names[row.package_id]||row.package_id,status:row.status});
   }
 
+  
   if (p.startsWith("/api/orders/") && method==="GET") {
     const id=decodeURIComponent(p.split("/").pop());
-    const o=await env.DB.prepare("SELECT id,customer_name,package_id,amount,status,ticket_id,created_at FROM orders WHERE id=?").bind(id).first();
+
+    const o=await env.DB.prepare(
+      "SELECT id,customer_name,package_id,amount,status,ticket_id,created_at FROM orders WHERE id=?"
+    ).bind(id).first();
+
     if(!o) return json({error:"Order not found."},404);
+
     if(o.status==="approved") {
+      const access=await env.DB.prepare(
+        "SELECT t.id,t.ticket_code,t.title,t.selections_text,t.screenshot_url,t.package_id FROM ticket_access a JOIN published_tickets t ON t.id=a.published_ticket_id WHERE a.order_id=?"
+      ).bind(id).first();
+
+      if(access && access.package_id===o.package_id) {
+        o.purchasedTicket={
+          ticketCode:access.ticket_code,
+          title:access.title,
+          selections:access.selections_text,
+          screenshotUrl:access.screenshot_url
+        };
+      } else {
+        o.purchasedTicket=null;
+      }
+
       o.groupLink=await setting(env,"whatsapp_group_link");
-      const rank={regular:1,vip:2,vvip:3}[o.package_id]||1;
-      const tips=await env.DB.prepare("SELECT id,title,body,tier,created_at FROM tips WHERE CASE tier WHEN 'regular' THEN 1 WHEN 'vip' THEN 2 WHEN 'vvip' THEN 3 ELSE 1 END<=? ORDER BY id DESC LIMIT 50").bind(rank).all();
-      o.tips=tips.results;
     }
+
     return json(o);
-  }
+                 }
+          
 
   if (p==="/api/admin/login" && method==="POST") {
     const {password}=await bodyJSON(req);
@@ -191,26 +211,63 @@ async function route(req, env) {
       return json(rows.results.map(({proof_key,...o})=>o));
     }
 
+    
     if(p.startsWith("/api/admin/orders/") && method==="POST") {
-      const id=decodeURIComponent(p.split("/").pop()), {decision}=await bodyJSON(req);
-      if(!["approve","reject","revoke"].includes(decision)) return json({error:"Invalid decision."},400);
-      const o=await env.DB.prepare("SELECT id FROM orders WHERE id=?").bind(id).first();
+      const id=decodeURIComponent(p.split("/").pop());
+      const {decision}=await bodyJSON(req);
+
+      if(!["approve","reject","revoke"].includes(decision))
+        return json({error:"Invalid decision."},400);
+
+      const o=await env.DB.prepare(
+        "SELECT id,package_id FROM orders WHERE id=?"
+      ).bind(id).first();
+
       if(!o) return json({error:"Order not found."},404);
 
-      const ticket=decision==="approve"?"FEM-"+rand(6).toUpperCase():null;
-
       if(decision==="approve") {
-        await env.DB.prepare("UPDATE orders SET status='approved',ticket_id=?,updated_at=? WHERE id=?")
-          .bind(ticket,now(),id).run();
-      } else if(decision==="revoke") {
-        await env.DB.prepare("UPDATE orders SET status='revoked',updated_at=? WHERE id=?")
-          .bind(now(),id).run();
-      } else {
-        await env.DB.prepare("UPDATE orders SET status='rejected',ticket_id=NULL,updated_at=? WHERE id=?")
-          .bind(now(),id).run();
+        const selected=await env.DB.prepare(
+          "SELECT s.published_ticket_id,t.package_id FROM order_ticket_selection s JOIN published_tickets t ON t.id=s.published_ticket_id WHERE s.order_id=?"
+        ).bind(id).first();
+
+        if(!selected || selected.package_id!==o.package_id)
+          return json({error:"The selected ticket is missing or does not match this order. Access was not granted."},400);
+
+        const ticket="FEM-"+rand(6).toUpperCase();
+        const stamp=now();
+
+        await env.DB.prepare(
+          "INSERT INTO ticket_access(order_id,published_ticket_id,granted_at) VALUES(?,?,?) ON CONFLICT(order_id) DO UPDATE SET published_ticket_id=excluded.published_ticket_id,granted_at=excluded.granted_at"
+        ).bind(id,selected.published_ticket_id,stamp).run();
+
+        await env.DB.prepare(
+          "UPDATE orders SET status='approved',ticket_id=?,updated_at=? WHERE id=?"
+        ).bind(ticket,stamp,id).run();
+
+        return json({ok:true,ticket});
       }
-      return json({ok:true,ticket});
-    }
+
+      if(decision==="revoke") {
+        await env.DB.prepare(
+          "DELETE FROM ticket_access WHERE order_id=?"
+        ).bind(id).run();
+
+        await env.DB.prepare(
+          "UPDATE orders SET status='revoked',updated_at=? WHERE id=?"
+        ).bind(now(),id).run();
+      } else {
+        await env.DB.prepare(
+          "DELETE FROM ticket_access WHERE order_id=?"
+        ).bind(id).run();
+
+        await env.DB.prepare(
+          "UPDATE orders SET status='rejected',ticket_id=NULL,updated_at=? WHERE id=?"
+        ).bind(now(),id).run();
+      }
+
+      return json({ok:true,ticket:null});
+          }
+         
 
     if(p==="/api/admin/tips" && method==="GET") {
       const r=await env.DB.prepare("SELECT * FROM tips ORDER BY id DESC LIMIT 100").all();
