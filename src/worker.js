@@ -143,6 +143,61 @@ async function route(req, env) {
       return json({ok:true});
     }
 
+    if(p==="/api/admin/tickets" && method==="GET") {
+      const r=await env.DB.prepare(
+        "SELECT id,ticket_code,package_id,title,selections_text,screenshot_url,status,created_at,published_at FROM published_tickets ORDER BY created_at DESC LIMIT 200"
+      ).all();
+      return json(r.results);
+    }
+
+    if(p==="/api/admin/tickets" && method==="POST") {
+      const b=await bodyJSON(req);
+      const packageId=String(b.packageId||"");
+      const title=String(b.title||"").trim();
+      const selectionsText=String(b.selectionsText||"").trim();
+      const screenshotUrl=String(b.screenshotUrl||"").trim();
+
+      if(!["regular","vip","vvip"].includes(packageId))
+        return json({error:"Choose a valid membership tier."},400);
+
+      if(!title||title.length>120||!selectionsText||selectionsText.length>12000)
+        return json({error:"Enter a title and ticket selections. Check the text length."},400);
+
+      if(screenshotUrl && (!screenshotUrl.startsWith("https://")||screenshotUrl.length>1000))
+        return json({error:"Screenshot link must be a valid HTTPS link."},400);
+
+      const id="FT-"+rand(6).toUpperCase();
+      const ticketCode="FET-"+rand(6).toUpperCase();
+      const stamp=now();
+
+      await env.DB.prepare(
+        "INSERT INTO published_tickets(id,ticket_code,package_id,title,selections_text,screenshot_url,status,created_at,published_at) VALUES(?,?,?,?,?,?,'draft',?,NULL)"
+      ).bind(id,ticketCode,packageId,title,selectionsText,screenshotUrl||null,stamp).run();
+
+      return json({ok:true,id,ticketCode,status:"draft"});
+    }
+
+    if(p.startsWith("/api/admin/tickets/") && method==="POST") {
+      const id=decodeURIComponent(p.split("/").pop());
+      const b=await bodyJSON(req);
+      const status=String(b.status||"");
+
+      if(!["published","draft","archived"].includes(status))
+        return json({error:"Choose published, draft or archived."},400);
+
+      const ticket=await env.DB.prepare(
+        "SELECT id FROM published_tickets WHERE id=?"
+      ).bind(id).first();
+
+      if(!ticket) return json({error:"Ticket not found."},404);
+
+      await env.DB.prepare(
+        "UPDATE published_tickets SET status=?,published_at=CASE WHEN ?='published' THEN COALESCE(published_at,?) ELSE published_at END WHERE id=?"
+      ).bind(status,status,now(),id).run();
+
+      return json({ok:true,id,status});
+  }
+                          
     if(p==="/api/admin/settings" && method==="GET") {
       return json({mpesaPhone:await setting(env,"mpesa_phone"),groupLink:await setting(env,"whatsapp_group_link"),supportLink:await setting(env,"whatsapp_support_link")});
     }
