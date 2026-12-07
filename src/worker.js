@@ -22,9 +22,24 @@ async function route(req, env) {
   const url=new URL(req.url), p=url.pathname, method=req.method;
 
   if (p==="/api/public" && method==="GET") {
-    const packages=await env.DB.prepare("SELECT id,name,price,description FROM packages ORDER BY price").all();
-    const tips=await env.DB.prepare("SELECT id,title,body,tier,created_at FROM tips WHERE tier='regular' ORDER BY id DESC LIMIT 20").all();
-    return json({packages:packages.results,tips:tips.results,whatsappSupport:await setting(env,"whatsapp_support_link")});
+  const packages=await env.DB.prepare(
+    "SELECT id,name,price,description FROM packages ORDER BY price"
+  ).all();
+
+  const tips=await env.DB.prepare(
+    "SELECT id,title,body,tier,created_at FROM tips WHERE tier='regular' ORDER BY id DESC LIMIT 20"
+  ).all();
+
+  const tickets=await env.DB.prepare(
+    "SELECT id,ticket_code,package_id,title FROM published_tickets WHERE status='published' ORDER BY published_at DESC"
+  ).all();
+
+  return json({
+    packages:packages.results,
+    tips:tips.results,
+    tickets:tickets.results,
+    whatsappSupport:await setting(env,"whatsapp_support_link")
+  });
   }
 
   if (p==="/api/payment-details" && method==="POST") {
