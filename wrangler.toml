@@ -9,7 +9,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "football-empire-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "a91dd5ad-7d3f-424f-8428-152a70455a8f"
 
 [[r2_buckets]]
 binding = "PAYMENTS"
