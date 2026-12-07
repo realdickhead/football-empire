@@ -63,7 +63,39 @@
 <script>
 const $=id=>document.getElementById(id);let supportLink="https://wa.me/message/ALWPI6S4AYACB1";
 async function api(url,opts={}){let r=await fetch(url,opts);let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Request failed");return d}
-async function load(){let d=await api("/api/public");supportLink=d.whatsappSupport||supportLink;$("packages").innerHTML=d.packages.map(p=>`<article class="pkg ${p.id}"><h3>${p.name}</h3><div class="price">KES ${p.price.toLocaleString()}</div><p class="muted">${p.description}</p><button class="btn ${p.id==="vip"?"gold":""}" onclick="choose('${p.id}','${p.name}',${p.price})">Select ${p.name}</button></article>`).join("");$("tipsList").innerHTML=d.tips.length?d.tips.map(t=>`<div class="tip"><b>${esc(t.title)}</b><p class="muted">${esc(t.body)}</p></div>`).join(""):"No public tips posted yet."}
+async function load(){
+  let d=await api("/api/public");
+  supportLink=d.whatsappSupport||supportLink;
+
+  $("packages").innerHTML=d.packages.map(p=>`
+    <article class="pkg ${p.id}">
+      <h3>${esc(p.name)}</h3>
+      <div class="price">KES ${p.price.toLocaleString()}</div>
+      <p class="muted">${esc(p.description)}</p>
+      <button class="btn ${p.id==="vip"?"gold":""}"
+        onclick="choose('${p.id}','${esc(p.name)}',${p.price})">
+        Select ${esc(p.name)}
+      </button>
+    </article>
+  `).join("");
+
+  $("tipsList").innerHTML=d.tips.length
+    ? d.tips.map(t=>`<div class="tip"><b>${esc(t.title)}</b><p class="muted">${esc(t.body)}</p></div>`).join("")
+    : "No public tips posted yet.";
+
+  const ticketList=$("publicTickets");
+  if(ticketList){
+    ticketList.innerHTML=d.tickets&&d.tickets.length
+      ? d.tickets.map(t=>`
+        <div class="tip">
+          <b>${esc(t.title)}</b>
+          <p class="muted">${esc(t.package_id.toUpperCase())}</p>
+          <p class="muted">Ticket code: ${esc(t.ticket_code)}</p>
+        </div>
+      `).join("")
+      : "No tickets currently available.";
+  }
+  }
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function choose(id,name,price){let d=await api("/api/payment-details",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({packageId:id})});$("payment").classList.remove("hidden");$("chosen").textContent=name;$("amount").textContent="Amount payable: KES "+price.toLocaleString();$("mpesa").textContent=d.phone;$("packageId").value=id;$("orderResult").classList.add("hidden");$("payment").scrollIntoView({behavior:"smooth"})}
 $("copy").onclick=()=>navigator.clipboard.writeText($("mpesa").textContent).then(()=>$("copy").textContent="Copied!");
