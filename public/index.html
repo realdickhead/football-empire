@@ -66,7 +66,9 @@
 </main><footer>© <span id="year"></span> Football Empire. All rights reserved. | Football updates and betting tips.</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
-const $=id=>document.getElementById(id);let supportLink="https://wa.me/message/ALWPI6S4AYACB1";
+const $=id=>document.getElementById(id);
+let supportLink="https://wa.me/message/ALWPI6S4AYACB1";
+const ticketFromUrl=new URLSearchParams(location.search).get("ticket");
 async function api(url,opts={}){let r=await fetch(url,opts);let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Request failed");return d}
 async function load(){
   let d=await api("/api/public");
@@ -186,11 +188,22 @@ Please verify my payment. I am attaching my M-Pesa screenshot.`;
   
 async function renderTicketVerification(ticketId){
   const d=await api("/api/tickets/"+encodeURIComponent(ticketId));
+
   $("ticketVerify").classList.remove("hidden");
+
   $("ticketVerifyResult").innerHTML=d.valid
-    ? `<div class="status"><b>Valid Football Empire membership</b><p>Ticket: <b>${esc(d.ticketId)}</b></p><p>Package: <b>${esc(d.packageName)}</b></p><p>Status: APPROVED</p></div>`
-    : `<div class="status"><b>Ticket is not currently valid.</b><p>Ticket: ${esc(d.ticketId)}</p><p>Status: ${esc(d.status.toUpperCase())}</p></div>`;
-}
+    ? `<div class="status">
+        <b>Valid Football Empire membership</b>
+        <p>Ticket: <b>${esc(d.ticketId)}</b></p>
+        <p>Package: <b>${esc(d.packageName)}</b></p>
+        <p>Status: APPROVED</p>
+      </div>`
+    : `<div class="status">
+        <b>Ticket is not currently valid.</b>
+        <p>Ticket: ${esc(d.ticketId)}</p>
+        <p>Status: ${esc((d.status||"invalid").toUpperCase())}</p>
+      </div>`;
+  }
   
 $("lookup").onclick=async()=>{
   try{
