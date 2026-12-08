@@ -101,9 +101,7 @@ async function load(){
     </article>
   `).join("");
 
-  $("tipsList").innerHTML=d.tips.length
-    ? d.tips.map(t=>`<div class="tip"><b>${esc(t.title)}</b><p class="muted">${esc(t.body)}</p></div>`).join("")
-    : "No public tips posted yet.";
+  
 
   
 const ticketList=$("publicTickets");
