@@ -100,6 +100,35 @@ async function api(url,opts={}){let r=await fetch(url,opts);let d=await r.json()
 async function load(){
   let d=await api("/api/public");
   supportLink=d.whatsappSupport||supportLink;
+    const resultsList=$("verifiedResultsList");
+
+  if(resultsList){
+    resultsList.innerHTML=d.verifiedResults&&d.verifiedResults.length
+      ? d.verifiedResults.map(r=>`
+        <div class="tip">
+          <h3>${esc(r.ticket_title)}</h3>
+          <p class="muted">
+            ${esc(r.tier.toUpperCase())} |
+            ${esc(r.ticket_date||"Date not specified")}
+          </p>
+          <p><b>Overall result: ${esc(r.overall_result)}</b></p>
+          ${(r.matches||[]).map(m=>`
+            <div class="tip">
+              <b>${esc(m.match_name)}</b>
+              <p class="muted">${esc(m.competition||"")}</p>
+              <p>Selection: ${esc(m.selection)}</p>
+              <p>Final score: ${esc(m.final_score)}</p>
+              <p>Outcome: ${esc(m.outcome)}</p>
+            </div>
+          `).join("")}
+          ${r.screenshot_url
+            ? `<p><a class="btn" href="${esc(r.screenshot_url)}" target="_blank" rel="noopener">View original result</a></p>`
+            : ""}
+          <small>Published: ${esc(r.published_at||"")}</small>
+        </div>
+      `).join("")
+      : "No verified winning results published yet.";
+  }
 
   $("packages").innerHTML=d.packages.map(p=>`
     <article class="pkg ${p.id}">
