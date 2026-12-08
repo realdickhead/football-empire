@@ -399,7 +399,24 @@ async function adminLoad(){let [orders,settings,packages]=await Promise.all([api
 async function decide(id,decision){if(!confirm(`Confirm ${decision} for ${id}? Only approve after independently verifying the M-Pesa payment.`))return;await api("/api/admin/orders/"+encodeURIComponent(id),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({decision})});adminLoad()}
 $("savePrices").onclick=async()=>{try{await api("/api/admin/packages",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({regular:$("priceRegular").value,vip:$("priceVip").value,vvip:$("priceVvip").value})});alert("Package prices updated.");load()}catch(e){alert(e.message)}};
 $("saveSettings").onclick=async()=>{try{await api("/api/admin/settings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({mpesaPhone:$("setMpesa").value,groupLink:$("setGroup").value,supportLink:$("setSupport").value})});alert("Settings saved.")}catch(e){alert(e.message)}};async function loadAdminTickets(){
-  async function loadAdminVerifiedResults(){
+  
+async function loadAdminTickets(){
+  try{
+    const tickets=await api("/api/admin/tickets");
+    $("ticketList").innerHTML=tickets.length
+      ? tickets.map(t=>`<div class="tip">
+          <b>${esc(t.title)}</b>
+          <p class="muted">${esc(t.package_id.toUpperCase())} | ${esc(t.ticket_code)} | ${esc(t.status)}</p>
+          ${t.status==="draft"?`<button class="btn" type="button" onclick="setTicketStatus('${t.id}','published')">Publish</button>`:""}
+          ${t.status==="published"?`<button class="btn" type="button" onclick="setTicketStatus('${t.id}','archived')">Archive</button>`:""}
+        </div>`).join("")
+      : "No tickets saved yet.";
+  }catch(e){
+    $("ticketList").textContent=e.message;
+  }
+}
+
+async function loadAdminVerifiedResults(){
   try{
     const results=await api("/api/admin/verified-results");
 
@@ -407,13 +424,8 @@ $("saveSettings").onclick=async()=>{try{await api("/api/admin/settings",{method:
       ? results.map(r=>`
         <div class="tip">
           <b>${esc(r.ticket_title)}</b>
-          <p class="muted">
-            ${esc(r.tier.toUpperCase())} |
-            ${esc(r.status.toUpperCase())} |
-            ${esc(r.id)}
-          </p>
+          <p class="muted">${esc(r.tier.toUpperCase())} | ${esc(r.status.toUpperCase())} | ${esc(r.id)}</p>
           <p>Overall result: ${esc(r.overall_result)}</p>
-
           ${(r.matches||[]).map(m=>`
             <div class="tip">
               <b>${esc(m.match_name)}</b>
@@ -422,25 +434,32 @@ $("saveSettings").onclick=async()=>{try{await api("/api/admin/settings",{method:
               <p>Outcome: ${esc(m.outcome)}</p>
             </div>
           `).join("")}
-
           ${r.status==="draft"
-            ? `<button class="btn" type="button"
-                onclick="setVerifiedResultStatus('${r.id}','published')">
-                Publish Result
-              </button>`
-            : `<button class="btn" type="button"
-                onclick="setVerifiedResultStatus('${r.id}','draft')">
-                Return to Draft
-              </button>`
+            ? `<button class="btn" type="button" onclick="setVerifiedResultStatus('${r.id}','published')">Publish Result</button>`
+            : `<button class="btn" type="button" onclick="setVerifiedResultStatus('${r.id}','draft')">Return to Draft</button>`
           }
         </div>
       `).join("")
       : "No verified results saved yet.";
-
   }catch(e){
     $("adminVerifiedResultsList").textContent=e.message;
   }
 }
+
+async function setVerifiedResultStatus(id,status){
+  try{
+    await api("/api/admin/verified-results/"+encodeURIComponent(id),{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({status})
+    });
+    await loadAdminVerifiedResults();
+    alert(status==="published"?"Result published.":"Result returned to draft.");
+  }catch(e){
+    alert(e.message);
+  }
+  }
+  
 
 async function setVerifiedResultStatus(id,status){
   try{
