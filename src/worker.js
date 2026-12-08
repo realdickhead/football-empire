@@ -26,18 +26,37 @@ async function route(req, env) {
     "SELECT id,name,price,description FROM packages ORDER BY price"
   ).all();
 
-  const tips=await env.DB.prepare(
-    "SELECT id,title,body,tier,created_at FROM tips WHERE tier='regular' ORDER BY id DESC LIMIT 20"
-  ).all();
-
   const tickets=await env.DB.prepare(
     "SELECT id,ticket_code,package_id,title FROM published_tickets WHERE status='published' ORDER BY published_at DESC"
   ).all();
 
+  const results=await env.DB.prepare(
+    `SELECT id,tier,ticket_title,ticket_date,screenshot_url,overall_result,published_at
+     FROM verified_results
+     WHERE status='published'
+     ORDER BY published_at DESC`
+  ).all();
+
+  const verifiedResults=[];
+
+  for (const result of results.results) {
+    const matches=await env.DB.prepare(
+      `SELECT match_name,competition,match_date,selection,final_score,outcome
+       FROM verified_result_matches
+       WHERE result_id=?
+       ORDER BY rowid ASC`
+    ).bind(result.id).all();
+
+    verifiedResults.push({
+      ...result,
+      matches:matches.results
+    });
+  }
+
   return json({
     packages:packages.results,
-    tips:tips.results,
     tickets:tickets.results,
+    verifiedResults,
     whatsappSupport:await setting(env,"whatsapp_support_link")
   });
   }
