@@ -675,6 +675,135 @@ $("savePrices").onclick=async()=>{
     alert(e.message);
   }
 };
+
+async function loadAdminOrders(){
+  try{
+    const orders=await api("/api/admin/orders");
+
+    $("orders").innerHTML=orders.length
+      ? orders.map(o=>`
+        <div class="tip">
+          <b>${esc(o.customer_name||"Customer")}</b>
+          <p>Order: ${esc(o.id)}</p>
+          <p>Phone: ${esc(o.phone)}</p>
+          <p>Package: ${esc((o.package_id||"").toUpperCase())}</p>
+          <p>Amount: KES ${Number(o.amount||0).toLocaleString()}</p>
+          <p>M-Pesa code: ${esc(o.transaction_code||"Not provided")}</p>
+          <p>Status: <b>${esc((o.status||"pending").toUpperCase())}</b></p>
+          <small>${esc(o.created_at||"")}</small>
+          ${o.status==="pending"?`
+            <p>
+              <button class="btn" onclick="setOrderDecision('${o.id}','approve')">Approve</button>
+              <button class="btn" onclick="setOrderDecision('${o.id}','reject')">Reject</button>
+            </p>`:""}
+          ${o.status==="approved"?`
+            <p><button class="btn" onclick="setOrderDecision('${o.id}','revoke')">Revoke access</button></p>`:""}
+        </div>
+      `).join("")
+      : "No payment submissions yet.";
+
+  }catch(e){
+    $("orders").textContent=e.message;
+  }
+}
+
+async function setOrderDecision(id,decision){
+  if(!confirm("Are you sure you want to "+decision+" this order?")) return;
+
+  try{
+    await api("/api/admin/orders/"+encodeURIComponent(id),{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({decision})
+    });
+
+    await loadAdminOrders();
+    alert("Order updated successfully.");
+
+  }catch(e){
+    alert(e.message);
+  }
+}
+
+async function adminLoad(){
+  const [packages,settings]=await Promise.all([
+    api("/api/admin/packages"),
+    api("/api/admin/settings")
+  ]);
+
+  $("priceRegular").value=packages.find(p=>p.id==="regular")?.price||"";
+  $("priceVip").value=packages.find(p=>p.id==="vip")?.price||"";
+  $("priceVvip").value=packages.find(p=>p.id==="vvip")?.price||"";
+
+  $("setMpesa").value=settings.mpesaPhone||"";
+  $("setGroup").value=settings.groupLink||"";
+  $("setSupport").value=settings.supportLink||"";
+
+  await Promise.all([
+    loadAdminOrders(),
+    loadAdminTickets(),
+    loadAdminVerifiedResults()
+  ]);
+}
+
+$("login").onclick=async()=>{
+  try{
+    const password=$("adminPassword").value;
+
+    if(!password){
+      alert("Enter your admin password.");
+      return;
+    }
+
+    await api("/api/admin/login",{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({password})
+    });
+
+    $("adminLogin").classList.add("hidden");
+    $("adminArea").classList.remove("hidden");
+
+    await adminLoad();
+
+  }catch(e){
+    alert(e.message);
+  }
+};
+
+$("logout").onclick=async()=>{
+  try{
+    await api("/api/admin/logout",{method:"POST"});
+
+    $("adminArea").classList.add("hidden");
+    $("adminLogin").classList.remove("hidden");
+    $("adminPassword").value="";
+
+  }catch(e){
+    alert(e.message);
+  }
+};
+
+$("savePrices").onclick=async()=>{
+  try{
+    await api("/api/admin/packages",{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({
+        regular:Number($("priceRegular").value),
+        vip:Number($("priceVip").value),
+        vvip:Number($("priceVvip").value)
+      })
+    });
+
+    alert("Package prices saved successfully.");
+    await adminLoad();
+    await load();
+
+  }catch(e){
+    alert(e.message);
+  }
+};
   
 $("publishTip").onclick=async()=>{try{await api("/api/admin/tips",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:$("tipTitle").value,body:$("tipBody").value,tier:$("tipTier").value})});$("tipTitle").value="";$("tipBody").value="";alert("Tip published.");adminLoad()}catch(e){alert(e.message)}};
 $("year").textContent=new Date().getFullYear();load().catch(e=>$("packages").textContent=e.message);
