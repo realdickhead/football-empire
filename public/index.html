@@ -406,6 +406,31 @@ async function loadAdminTickets(){
   }
 }
 
+
+async function loadAdminTickets(){
+  try{
+    const tickets=await api("/api/admin/tickets");
+
+    $("ticketList").innerHTML=tickets.length
+      ? tickets.map(t=>`
+        <div class="tip">
+          <b>${esc(t.title)}</b>
+          <p class="muted">${esc(t.package_id.toUpperCase())} | ${esc(t.ticket_code)} | ${esc(t.status)}</p>
+          ${t.status==="draft"
+            ? `<button class="btn" type="button" onclick="setTicketStatus('${t.id}','published')">Publish</button>`
+            : ""}
+          ${t.status==="published"
+            ? `<button class="btn" type="button" onclick="setTicketStatus('${t.id}','archived')">Archive</button>`
+            : ""}
+        </div>
+      `).join("")
+      : "No tickets saved yet.";
+
+  }catch(e){
+    $("ticketList").textContent=e.message;
+  }
+}
+
 async function loadAdminVerifiedResults(){
   try{
     const results=await api("/api/admin/verified-results");
@@ -431,6 +456,7 @@ async function loadAdminVerifiedResults(){
         </div>
       `).join("")
       : "No verified results saved yet.";
+
   }catch(e){
     $("adminVerifiedResultsList").textContent=e.message;
   }
@@ -443,40 +469,12 @@ async function setVerifiedResultStatus(id,status){
       headers:{"content-type":"application/json"},
       body:JSON.stringify({status})
     });
-    await loadAdminVerifiedResults();
-    alert(status==="published"?"Result published.":"Result returned to draft.");
-  }catch(e){
-    alert(e.message);
-  }
-  }
-  
-
-async function setVerifiedResultStatus(id,status){
-  try{
-    await api("/api/admin/verified-results/"+encodeURIComponent(id),{
-      method:"POST",
-      headers:{"content-type":"application/json"},
-      body:JSON.stringify({status})
-    });
 
     await loadAdminVerifiedResults();
     alert(status==="published"?"Result published.":"Result returned to draft.");
+
   }catch(e){
     alert(e.message);
-  }
-  }
-  try{
-    const tickets=await api("/api/admin/tickets");
-    $("ticketList").innerHTML=tickets.length
-      ? tickets.map(t=>`<div class="tip">
-          <b>${esc(t.title)}</b>
-          <p class="muted">${esc(t.package_id.toUpperCase())} | ${esc(t.ticket_code)} | ${esc(t.status)}</p>
-          ${t.status==="draft"?`<button class="btn" type="button" onclick="setTicketStatus('${t.id}','published')">Publish</button>`:""}
-          ${t.status==="published"?`<button class="btn" type="button" onclick="setTicketStatus('${t.id}','archived')">Archive</button>`:""}
-        </div>`).join("")
-      : "No tickets saved yet.";
-  }catch(e){
-    $("ticketList").textContent=e.message;
   }
 }
 
@@ -487,12 +485,15 @@ async function setTicketStatus(id,status){
       headers:{"content-type":"application/json"},
       body:JSON.stringify({status})
     });
+
     await loadAdminTickets();
     alert("Ticket updated: "+status);
+
   }catch(e){
     alert(e.message);
   }
-}
+  }
+  
 
 $("createTicket").onclick=async()=>{
   try{
