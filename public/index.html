@@ -84,7 +84,56 @@
 
 <button class="btn" id="createTicket" type="button">Save Draft Ticket</button>
 <div id="ticketMessage" class="status"></div>
-<div id="ticketList"></div></div></div></div><p class="adminlink">Admin access is protected by a password configured during deployment.</p></section>
+<div id="ticketList"></div><div class="tip">
+  <h3>Manage Public Verified Winning Results</h3>
+  <p class="sub">Add a completed ticket that you have checked and confirmed as a win. It will remain private until you publish it.</p>
+
+  <label>Ticket tier</label>
+  <select id="resultTier">
+    <option value="regular">Regular</option>
+    <option value="vip">VIP</option>
+    <option value="vvip">VVIP</option>
+  </select>
+
+  <label>Ticket title</label>
+  <input id="resultTitle" placeholder="Enter ticket title">
+
+  <label>Ticket date</label>
+  <input id="resultDate" type="date">
+
+  <h4>Match details</h4>
+
+  <label>Match name</label>
+  <input id="resultMatchName" placeholder="Example: Team A vs Team B">
+
+  <label>Competition</label>
+  <input id="resultCompetition" placeholder="Example: Premier League">
+
+  <label>Match date</label>
+  <input id="resultMatchDate" type="date">
+
+  <label>Original selection</label>
+  <input id="resultSelection" placeholder="Example: Home win">
+
+  <label>Final score</label>
+  <input id="resultScore" placeholder="Example: 2-1">
+
+  <label>Match outcome</label>
+  <select id="resultOutcome">
+    <option value="WIN">WIN</option>
+    <option value="LOSE">LOSE</option>
+    <option value="VOID">VOID</option>
+  </select>
+
+  <label>Screenshot link (optional)</label>
+  <input id="resultScreenshot" type="url" placeholder="Paste a public HTTPS image link">
+
+  <button class="btn" id="saveVerifiedResult" type="button">Save Winning Result as Draft</button>
+  <div id="verifiedResultMessage" class="status"></div>
+
+  <h4>Saved Verified Results</h4>
+  <div id="adminVerifiedResultsList">Loading saved results...</div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   </div></div></div></div><p class="adminlink">Admin access is protected by a password configured during deployment.</p></section>
 <p class="muted">18+ only. Please gamble responsibly and only within your means.</p>
 </main><footer>
   © <span id="year"></span> Football Empire. All rights reserved.
@@ -395,6 +444,45 @@ $("createTicket").onclick=async()=>{
     await loadAdminTickets();
   }catch(e){
     $("ticketMessage").textContent=e.message;
+  }
+};
+  $("saveVerifiedResult").onclick=async()=>{
+  try{
+    const match={
+      matchName:$("resultMatchName").value.trim(),
+      competition:$("resultCompetition").value.trim(),
+      matchDate:$("resultMatchDate").value,
+      selection:$("resultSelection").value.trim(),
+      finalScore:$("resultScore").value.trim(),
+      outcome:$("resultOutcome").value
+    };
+
+    const d=await api("/api/admin/verified-results",{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({
+        tier:$("resultTier").value,
+        ticketTitle:$("resultTitle").value.trim(),
+        ticketDate:$("resultDate").value,
+        screenshotUrl:$("resultScreenshot").value.trim(),
+        matches:[match]
+      })
+    });
+
+    $("verifiedResultMessage").textContent=
+      "Draft saved successfully. Reference: "+d.id;
+
+    $("resultTitle").value="";
+    $("resultDate").value="";
+    $("resultMatchName").value="";
+    $("resultCompetition").value="";
+    $("resultMatchDate").value="";
+    $("resultSelection").value="";
+    $("resultScore").value="";
+    $("resultScreenshot").value="";
+
+  }catch(e){
+    $("verifiedResultMessage").textContent=e.message;
   }
 };
 $("publishTip").onclick=async()=>{try{await api("/api/admin/tips",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:$("tipTitle").value,body:$("tipBody").value,tier:$("tipTier").value})});$("tipTitle").value="";$("tipBody").value="";alert("Tip published.");adminLoad()}catch(e){alert(e.message)}};
