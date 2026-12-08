@@ -360,6 +360,100 @@ async function route(req, env) {
       return json({ok:true,id,status});
   }
                           
+  
+    if(p==="/api/admin/verified-results" && method==="GET") {
+      const results=await env.DB.prepare(
+        "SELECT id,tier,ticket_title,ticket_date,screenshot_url,overall_result,status,created_at,published_at FROM verified_results ORDER BY created_at DESC LIMIT 200"
+      ).all();
+
+      const output=[];
+
+      for(const result of results.results) {
+        const matches=await env.DB.prepare(
+          "SELECT match_name,competition,match_date,selection,final_score,outcome FROM verified_result_matches WHERE result_id=? ORDER BY rowid ASC"
+        ).bind(result.id).all();
+
+        output.push({...result,matches:matches.results});
+      }
+
+      return json(output);
+    }
+
+    if(p==="/api/admin/verified-results" && method==="POST") {
+      const b=await bodyJSON(req);
+      const tier=String(b.tier||"").toLowerCase();
+      const title=String(b.ticketTitle||"").trim();
+      const ticketDate=String(b.ticketDate||"").trim();
+      const screenshotUrl=String(b.screenshotUrl||"").trim();
+      const matches=Array.isArray(b.matches)?b.matches:[];
+
+      if(!["regular","vip","vvip"].includes(tier))
+        return json({error:"Choose a valid tier."},400);
+
+      if(!title||title.length>120)
+        return json({error:"Enter a valid ticket title."},400);
+
+      if(!matches.length||matches.length>100)
+        return json({error:"Add between 1 and 100 matches."},400);
+
+      if(screenshotUrl && (!screenshotUrl.startsWith("https://")||screenshotUrl.length>1000))
+        return json({error:"Screenshot link must be HTTPS."},400);
+
+      for(const m of matches) {
+        if(!String(m.matchName||"").trim()||
+           !String(m.selection||"").trim()||
+           !String(m.finalScore||"").trim()||
+           !String(m.outcome||"").trim()) {
+          return json({error:"Complete the match name, selection, final score and outcome for every match."},400);
+        }
+      }
+
+      const id="VR-"+rand(6).toUpperCase();
+      const stamp=now();
+
+      await env.DB.prepare(
+        "INSERT INTO verified_results(id,tier,ticket_title,ticket_date,screenshot_url,overall_result,status,created_at,published_at) VALUES(?,?,?,?,?,'WIN','draft',?,NULL)"
+      ).bind(id,tier,title,ticketDate||null,screenshotUrl||null,stamp).run();
+
+      for(const m of matches) {
+        await env.DB.prepare(
+          "INSERT INTO verified_result_matches(result_id,match_name,competition,match_date,selection,final_score,outcome) VALUES(?,?,?,?,?,?,?)"
+        ).bind(
+          id,
+          String(m.matchName).trim(),
+          String(m.competition||"").trim(),
+          String(m.matchDate||"").trim(),
+          String(m.selection).trim(),
+          String(m.finalScore).trim(),
+          String(m.outcome).trim()
+        ).run();
+      }
+
+      return json({ok:true,id,status:"draft"});
+    }
+
+    if(p.startsWith("/api/admin/verified-results/") && method==="POST") {
+      const id=decodeURIComponent(p.split("/").pop());
+      const b=await bodyJSON(req);
+      const status=String(b.status||"");
+
+      if(!["published","draft"].includes(status))
+        return json({error:"Choose published or draft."},400);
+
+      const result=await env.DB.prepare(
+        "SELECT id FROM verified_results WHERE id=?"
+      ).bind(id).first();
+
+      if(!result)
+        return json({error:"Verified result not found."},404);
+
+      await env.DB.prepare(
+        "UPDATE verified_results SET status=?,published_at=CASE WHEN ?='published' THEN COALESCE(published_at,?) ELSE published_at END WHERE id=?"
+      ).bind(status,status,now(),id).run();
+
+      return json({ok:true,id,status});
+        }
+        
     if(p==="/api/admin/settings" && method==="GET") {
       return json({mpesaPhone:await setting(env,"mpesa_phone"),groupLink:await setting(env,"whatsapp_group_link"),supportLink:await setting(env,"whatsapp_support_link")});
     }
