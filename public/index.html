@@ -398,6 +398,63 @@ async function adminLoad(){let [orders,settings,packages]=await Promise.all([api
 async function decide(id,decision){if(!confirm(`Confirm ${decision} for ${id}? Only approve after independently verifying the M-Pesa payment.`))return;await api("/api/admin/orders/"+encodeURIComponent(id),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({decision})});adminLoad()}
 $("savePrices").onclick=async()=>{try{await api("/api/admin/packages",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({regular:$("priceRegular").value,vip:$("priceVip").value,vvip:$("priceVvip").value})});alert("Package prices updated.");load()}catch(e){alert(e.message)}};
 $("saveSettings").onclick=async()=>{try{await api("/api/admin/settings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({mpesaPhone:$("setMpesa").value,groupLink:$("setGroup").value,supportLink:$("setSupport").value})});alert("Settings saved.")}catch(e){alert(e.message)}};async function loadAdminTickets(){
+  async function loadAdminVerifiedResults(){
+  try{
+    const results=await api("/api/admin/verified-results");
+
+    $("adminVerifiedResultsList").innerHTML=results.length
+      ? results.map(r=>`
+        <div class="tip">
+          <b>${esc(r.ticket_title)}</b>
+          <p class="muted">
+            ${esc(r.tier.toUpperCase())} |
+            ${esc(r.status.toUpperCase())} |
+            ${esc(r.id)}
+          </p>
+          <p>Overall result: ${esc(r.overall_result)}</p>
+
+          ${(r.matches||[]).map(m=>`
+            <div class="tip">
+              <b>${esc(m.match_name)}</b>
+              <p>Selection: ${esc(m.selection)}</p>
+              <p>Final score: ${esc(m.final_score)}</p>
+              <p>Outcome: ${esc(m.outcome)}</p>
+            </div>
+          `).join("")}
+
+          ${r.status==="draft"
+            ? `<button class="btn" type="button"
+                onclick="setVerifiedResultStatus('${r.id}','published')">
+                Publish Result
+              </button>`
+            : `<button class="btn" type="button"
+                onclick="setVerifiedResultStatus('${r.id}','draft')">
+                Return to Draft
+              </button>`
+          }
+        </div>
+      `).join("")
+      : "No verified results saved yet.";
+
+  }catch(e){
+    $("adminVerifiedResultsList").textContent=e.message;
+  }
+}
+
+async function setVerifiedResultStatus(id,status){
+  try{
+    await api("/api/admin/verified-results/"+encodeURIComponent(id),{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({status})
+    });
+
+    await loadAdminVerifiedResults();
+    alert(status==="published"?"Result published.":"Result returned to draft.");
+  }catch(e){
+    alert(e.message);
+  }
+  }
   try{
     const tickets=await api("/api/admin/tickets");
     $("ticketList").innerHTML=tickets.length
