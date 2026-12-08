@@ -317,7 +317,7 @@ async function renderTicketVerification(ticketId){
 $("lookup").onclick=async()=>{
   try{
     const d=await api("/api/orders/"+encodeURIComponent($("lookupId").value.trim()));
-    const status=d.status.toUpperCase();
+    const status=(d.status||"PENDING").toUpperCase();
 
     let s=`<div class="ticket-shell">
       <div class="membership-card ${esc(d.package_id)}">
@@ -374,6 +374,13 @@ $("lookup").onclick=async()=>{
     }else{
       s+="<p>Your payment is awaiting manual verification.</p>";
     }
+
+    $("lookupResult").innerHTML=s;
+
+  }catch(e){
+    $("lookupResult").textContent=e.message;
+  }
+};
     $("saveSettings").onclick=async()=>{
   try{
     await api("/api/admin/settings",{
@@ -390,21 +397,7 @@ $("lookup").onclick=async()=>{
     alert(e.message);
   }
 };
-async function loadAdminTickets(){
-  try{
-    const tickets=await api("/api/admin/tickets");
-    $("ticketList").innerHTML=tickets.length
-      ? tickets.map(t=>`<div class="tip">
-          <b>${esc(t.title)}</b>
-          <p class="muted">${esc(t.package_id.toUpperCase())} | ${esc(t.ticket_code)} | ${esc(t.status)}</p>
-          ${t.status==="draft"?`<button class="btn" type="button" onclick="setTicketStatus('${t.id}','published')">Publish</button>`:""}
-          ${t.status==="published"?`<button class="btn" type="button" onclick="setTicketStatus('${t.id}','archived')">Archive</button>`:""}
-        </div>`).join("")
-      : "No tickets saved yet.";
-  }catch(e){
-    $("ticketList").textContent=e.message;
-  }
-}
+
 
 
 async function loadAdminTickets(){
