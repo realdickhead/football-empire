@@ -407,7 +407,8 @@ async function route(req, env) {
           return json({error:"Complete the match name, selection, final score and outcome for every match."},400);
         }
       }
-
+if(matches.some(m=>String(m.outcome).trim().toUpperCase()!=="WIN"))
+  return json({error:"Only tickets with every match confirmed as WIN can be published in Verified Winning Results."},400);
       const id="VR-"+rand(6).toUpperCase();
       const stamp=now();
 
