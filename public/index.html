@@ -290,29 +290,34 @@ Please verify my payment. I am attaching my M-Pesa screenshot.`;
   }
 };
   
+
 async function renderTicketVerification(ticketId){
-  const d=await api("/api/tickets/"+encodeURIComponent(ticketId));
+  try{
+    const d=await api("/api/tickets/"+encodeURIComponent(ticketId));
 
-  $("ticketVerify").classList.remove("hidden");
+    $("ticketVerify").classList.remove("hidden");
 
-  $("ticketVerifyResult").innerHTML=d.valid
-    ? `<div class="status">
-        <b>Valid Football Empire membership</b>
-        <p>Ticket: <b>${esc(d.ticketId)}</b></p>
-        <p>Package: <b>${esc(d.packageName)}</b></p>
-        <p>Status: APPROVED</p>
-      </div>`
-    : `<div class="status">
-        <b>Ticket is not currently valid.</b>
-        <p>Ticket: ${esc(d.ticketId)}</p>
-        <p>Status: ${esc((d.status||"invalid").toUpperCase())}</p>
-      </div>`;
+    $("ticketVerifyResult").innerHTML=d.valid
+      ? `<div class="status">
+          <b>Valid Football Empire membership</b>
+          <p>Ticket: <b>${esc(d.ticketId)}</b></p>
+          <p>Package: <b>${esc(d.packageName)}</b></p>
+          <p>Status: APPROVED</p>
+        </div>`
+      : `<div class="status">
+          <b>Ticket is not currently valid.</b>
+          <p>Ticket: ${esc(d.ticketId)}</p>
+          <p>Status: ${esc((d.status||"invalid").toUpperCase())}</p>
+        </div>`;
+  }catch(e){
+    $("ticketVerifyResult").textContent=e.message;
   }
-  
+}
+
 $("lookup").onclick=async()=>{
   try{
-    let d=await api("/api/orders/"+encodeURIComponent($("lookupId").value.trim()));
-    let status=d.status.toUpperCase();
+    const d=await api("/api/orders/"+encodeURIComponent($("lookupId").value.trim()));
+    const status=d.status.toUpperCase();
 
     let s=`<div class="ticket-shell">
       <div class="membership-card ${esc(d.package_id)}">
@@ -345,7 +350,6 @@ $("lookup").onclick=async()=>{
 
     if(status==="APPROVED" && d.purchasedTicket){
       const t=d.purchasedTicket;
-
       s+=`<div class="tip">
         <h3>Your Purchased Football Ticket</h3>
         <p><b>${esc(t.title)}</b></p>
@@ -371,11 +375,26 @@ $("lookup").onclick=async()=>{
       s+="<p>Your payment is awaiting manual verification.</p>";
     }
 
+    $("lookupResult").innerHTML=s;
+
     if(d.ticket_id){
       const verifyUrl=location.origin+"/?ticket="+encodeURIComponent(d.ticket_id);
       setTimeout(()=>{
         if(window.QRCode && $("ticketQr")){
           new QRCode($("ticketQr"),{
+            text:verifyUrl,
+            width:180,
+            height:180,
+            correctLevel:QRCode.CorrectLevel.M
+          });
+        }
+      },100);
+    }
+  }catch(e){
+    $("lookupResult").textContent=e.message;
+  }
+};
+  
             
 $("login").onclick=async()=>{try{await api("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:$("adminPassword").value})});$("adminLogin").classList.add("hidden");$("adminArea").classList.remove("hidden");adminLoad();loadAdminTickets();loadAdminVerifiedResults()}catch(e){alert(e.message)}};          
 $("logout").onclick=async()=>{await api("/api/admin/logout",{method:"POST"});$("adminArea").classList.add("hidden");$("adminLogin").classList.remove("hidden")};
