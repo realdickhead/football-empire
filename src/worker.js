@@ -155,6 +155,8 @@ if (p==="/api/orders" && method==="POST") {
     const form=await bodyJSON(req);
     const id=String(form.id||"").trim();
     const phone=String(form.phone||"").trim();
+    if(!id || !phone)
+      return json({error:"Enter your order reference and purchase phone number."},400);
 const ip=req.headers.get("CF-Connecting-IP")||"unknown";
 const ipHash=Array.from(
   new Uint8Array(
@@ -188,8 +190,7 @@ const attempts=await env.DB.prepare(
 
 if(attempts && attempts.attempts>5)
   return json({error:"Too many lookup attempts. Please try again after 15 minutes."},429);
-    if(!id || !phone)
-      return json({error:"Enter your order reference and purchase phone number."},400);
+    
 
     const o=await env.DB.prepare(
       "SELECT id,customer_name,phone,package_id,amount,status,ticket_id,created_at FROM orders WHERE id=?"
