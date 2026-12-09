@@ -262,72 +262,74 @@ if(attempts && attempts.attempts>5)
     }
 
     
-    if(p.startsWith("/api/admin/orders/") && method==="POST") {
-      const id=decodeURIComponent(p.split("/").pop());
-      const {decision,ticketId}=await bodyJSON(req);
+    
+if(p.startsWith("/api/admin/orders/") && method==="POST") {
+  const id=decodeURIComponent(p.split("/").pop());
+  const {decision}=await bodyJSON(req);
 
-      if(!["approve","reject","revoke"].includes(decision))
-        return json({error:"Invalid decision."},400);
+  if(!["approve","reject","revoke"].includes(decision))
+    return json({error:"Invalid decision."},400);
 
-      const o=await env.DB.prepare(
-  "SELECT id,package_id,status FROM orders WHERE id=?"
-).bind(id).first();
+  const o=await env.DB.prepare(
+    "SELECT id,package_id,status FROM orders WHERE id=?"
+  ).bind(id).first();
 
-      if(!o) return json({error:"Order not found."},404);
+  if(!o) return json({error:"Order not found."},404);
 
-      if(decision==="approve") {
-        if(o.status!=="pending")
-          return json({error:"Only pending orders can be approved."},400);
+  if(decision==="approve") {
+    if(o.status!=="pending")
+      return json({error:"Only pending orders can be approved."},400);
 
-        if(!ticketId)
-          return json({error:"Select a ticket before approving this order."},400);
+    const selected=await env.DB.prepare(
+      "SELECT id,package_id,status FROM published_tickets WHERE package_id=? AND status='published' ORDER BY published_at DESC,created_at DESC LIMIT 1"
+    ).bind(o.package_id).first();
 
-        const selected=await env.DB.prepare(
-          "SELECT id,package_id,status FROM published_tickets WHERE id=?"
-        ).bind(ticketId).first();
+    if(!selected)
+      return json({error:"No published ticket offer is available for this package."},400);
 
-        if(!selected || selected.status!=="published" || selected.package_id!==o.package_id)
-          return json({error:"This ticket is unavailable or does not match the order package."},400);
+    const ticket="FEM-"+rand(6).toUpperCase();
+    const stamp=now();
 
-        const ticket="FEM-"+rand(6).toUpperCase();
-        const stamp=now();
+    const results=await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO ticket_access(order_id,published_ticket_id,granted_at) SELECT ?,id,? FROM published_tickets WHERE id=? AND package_id=? AND status='published' AND EXISTS(SELECT 1 FROM orders WHERE id=? AND status='pending')"
+      ).bind(id,stamp,selected.id,o.package_id,id),
 
-        const results=await env.DB.batch([
-          env.DB.prepare(
-            "INSERT INTO ticket_access(order_id,published_ticket_id,granted_at) SELECT ?,id,? FROM published_tickets WHERE id=? AND package_id=? AND status='published' AND NOT EXISTS(SELECT 1 FROM ticket_access WHERE published_ticket_id=?) AND EXISTS(SELECT 1 FROM orders WHERE id=? AND status='pending')"
-          ).bind(id,stamp,ticketId,o.package_id,ticketId,id),
+      env.DB.prepare(
+        "UPDATE orders SET status='approved',ticket_id=?,updated_at=? WHERE id=? AND status='pending' AND EXISTS(SELECT 1 FROM ticket_access WHERE order_id=? AND published_ticket_id=?)"
+      ).bind(ticket,stamp,id,id,selected.id)
+    ]);
 
-          env.DB.prepare(
-            "UPDATE orders SET status='approved',ticket_id=?,updated_at=? WHERE id=? AND status='pending' AND EXISTS(SELECT 1 FROM ticket_access WHERE order_id=? AND published_ticket_id=?)"
-          ).bind(ticket,stamp,id,id,ticketId)
-        ]);
+    if(!results[0].meta.changes)
+      return json({error:"Ticket assignment failed. Refresh and try again."},409);
 
-        if(!results[0].meta.changes)
-          return json({error:"This ticket is already assigned or unavailable. Refresh and choose another ticket."},409);
+    if(!results[1].meta.changes)
+      return json({error:"Order approval failed. Please refresh and check the order."},409);
 
-        return json({ok:true,ticket});
-                         }
+    return json({ok:true,ticket});
+  }
 
-     if(decision==="revoke") {
-        if(o.status!=="approved")
-          return json({error:"Only approved orders can be revoked."},400);
+  if(decision==="revoke") {
+    if(o.status!=="approved")
+      return json({error:"Only approved orders can be revoked."},400);
 
-        await env.DB.prepare(
-          "UPDATE orders SET status='revoked',updated_at=? WHERE id=? AND status='approved'"
-        ).bind(now(),id).run();
+    await env.DB.prepare(
+      "UPDATE orders SET status='revoked',updated_at=? WHERE id=? AND status='approved'"
+    ).bind(now(),id).run();
 
-                return json({ok:true,ticket:null});
-      } else {
-        if(o.status!=="pending")
-          return json({error:"Only pending orders can be rejected."},400);
+    return json({ok:true,ticket:null});
+  } else {
+    if(o.status!=="pending")
+      return json({error:"Only pending orders can be rejected."},400);
 
-        await env.DB.prepare(
-          "UPDATE orders SET status='rejected',ticket_id=NULL,updated_at=? WHERE id=? AND status='pending'"
-        ).bind(now(),id).run();
-      }
+    await env.DB.prepare(
+      "UPDATE orders SET status='rejected',ticket_id=NULL,updated_at=? WHERE id=? AND status='pending'"
+    ).bind(now(),id).run();
+  }
 
-            return json({ok:true,ticket:null});
-    }
+  return json({ok:true,ticket:null});
+}
+  
 
     if(p==="/api/admin/tips" && method==="GET") {
       const r=await env.DB.prepare("SELECT * FROM tips ORDER BY id DESC LIMIT 100").all();
