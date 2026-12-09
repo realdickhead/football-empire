@@ -145,7 +145,7 @@ if (p==="/api/orders" && method==="POST") {
   if (p.startsWith("/api/tickets/") && method==="GET") {
     const ticketId=decodeURIComponent(p.split("/").pop());
     const row=await env.DB.prepare("SELECT ticket_id,package_id,status FROM orders WHERE ticket_id=?").bind(ticketId).first();
-    if(!row) return json({error:"Membership ticket not found."},404);
+    if(!row) return json({error:"Football Empire ticket not found."},404);
     const names={regular:"Regular",vip:"VIP",vvip:"VVIP"};
     return json({valid:row.status==="approved",ticketId:row.ticket_id,packageId:row.package_id,packageName:names[row.package_id]||row.package_id,status:row.status});
   }
