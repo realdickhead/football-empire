@@ -275,8 +275,7 @@ if (p==="/api/orders" && method==="POST") {
           "UPDATE orders SET status='revoked',updated_at=? WHERE id=? AND status='approved'"
         ).bind(now(),id).run();
 
-        return json({ok:true,ticket:null});
-     } 
+                return json({ok:true,ticket:null});
       } else {
         if(o.status!=="pending")
           return json({error:"Only pending orders can be rejected."},400);
