@@ -603,14 +603,20 @@ async function loadAdminOrders(){
   }
   
 
-async function setOrderDecision(id,decision){
+
+async function setOrderDecision(id,decision,ticketId=""){
+  if(decision==="approve" && !ticketId){
+    alert("Please select a ticket before approving this payment.");
+    return;
+  }
+
   if(!confirm("Are you sure you want to "+decision+" this order?")) return;
 
   try{
     await api("/api/admin/orders/"+encodeURIComponent(id),{
       method:"POST",
       headers:{"content-type":"application/json"},
-      body:JSON.stringify({decision})
+      body:JSON.stringify({decision,ticketId})
     });
 
     await loadAdminOrders();
@@ -619,7 +625,8 @@ async function setOrderDecision(id,decision){
   }catch(e){
     alert(e.message);
   }
-}
+  }
+  
 
 async function adminLoad(){
   const [packages,settings]=await Promise.all([
