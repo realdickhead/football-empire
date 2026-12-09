@@ -285,8 +285,8 @@ if (p==="/api/orders" && method==="POST") {
         ).bind(now(),id).run();
       }
 
-      return json({ok:true,ticket:null});
-         
+            return json({ok:true,ticket:null});
+    }
 
     if(p==="/api/admin/tips" && method==="GET") {
       const r=await env.DB.prepare("SELECT * FROM tips ORDER BY id DESC LIMIT 100").all();
