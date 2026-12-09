@@ -235,6 +235,7 @@ async function choose(id,name,price){
 $("copy").onclick=()=>navigator.clipboard.writeText($("mpesa").textContent).then(()=>$("copy").textContent="Copied!");
 
 
+
 $("orderForm").onsubmit=async e=>{
   e.preventDefault();
 
@@ -242,14 +243,11 @@ $("orderForm").onsubmit=async e=>{
     name:$("name").value.trim(),
     phone:$("phone").value.trim(),
     packageId:$("packageId").value,
-    
     transactionCode:$("code").value.trim()
   };
 
-  
-  
   try{
-    let d=await api("/api/orders",{
+    const d=await api("/api/orders",{
       method:"POST",
       headers:{"content-type":"application/json"},
       body:JSON.stringify(payload)
@@ -265,6 +263,23 @@ Amount: KES ${d.amount}
 M-Pesa transaction code: ${d.transactionCode}
 
 Please verify my payment and assign my ticket.`;
+
+    const wa=(supportLink||"https://wa.me/message/ALWPI6S4AYACB1")+"?text="+encodeURIComponent(message);
+
+    $("orderResult").classList.remove("hidden");
+    $("orderResult").innerHTML=`<b>Order created: ${esc(d.id)}</b>
+      <p>Save this reference. Your payment is pending manual verification.</p>
+      <p>Next, tap the WhatsApp button, attach your M-Pesa screenshot in the chat, and press Send. You must send the message yourself.</p>
+      <a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Send payment screenshot on WhatsApp</a>`;
+
+    $("orderForm").reset();
+    $("packageId").value=d.packageId;
+
+  }catch(err){
+    alert(err.message);
+  }
+};
+  
   
 
 async function renderTicketVerification(ticketId){
