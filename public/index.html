@@ -217,7 +217,7 @@ async function choose(id,name,price){
       body:JSON.stringify({packageId:id})
     });
 
-    $("orderForm").dataset.ticketId="";
+    
     $("payment").classList.remove("hidden");
     $("chosen").textContent=name;
     $("amount").textContent="Amount payable: KES "+Number(d.amount).toLocaleString();
@@ -234,21 +234,7 @@ async function choose(id,name,price){
   
 $("copy").onclick=()=>navigator.clipboard.writeText($("mpesa").textContent).then(()=>$("copy").textContent="Copied!");
 
-$("orderForm").onsubmit=async e=>{
-  e.preventDefault();
 
-  const payload={
-    name:$("name").value.trim(),
-    phone:$("phone").value.trim(),
-    packageId:$("packageId").value,
-    ticketId:$("orderForm").dataset.ticketId||"",
-    transactionCode:$("code").value.trim()
-  };
-
-  if(!payload.ticketId){
-    alert("Please select a football ticket first.");
-    return;
-  }
 $("orderForm").onsubmit=async e=>{
   e.preventDefault();
 
