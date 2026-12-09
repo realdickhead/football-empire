@@ -211,9 +211,26 @@ const ticketList=$("publicTickets");
   
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
-function choose(id,name,price){
-  alert("Please choose an available football ticket below before making payment.");
-}
+async function choose(id,name,price){
+  try{
+    const d=await api("/api/payment-details",{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({packageId:id})
+    });
+
+    $("orderForm").dataset.ticketId="";
+    $("payment").classList.remove("hidden");
+    $("chosen").textContent=name;
+    $("amount").textContent="Amount payable: KES "+Number(d.amount).toLocaleString();
+    $("mpesa").textContent=d.phone;
+    $("packageId").value=id;
+    $("orderResult").classList.add("hidden");
+    $("payment").scrollIntoView({behavior:"smooth"});
+  }catch(err){
+    alert(err.message);
+  }
+  }
 
 async function chooseTicket(ticketId,packageId,title){
   try{
