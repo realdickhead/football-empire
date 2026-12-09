@@ -151,14 +151,22 @@ if (p==="/api/orders" && method==="POST") {
   }
 
   
-  if (p.startsWith("/api/orders/") && method==="GET") {
-    const id=decodeURIComponent(p.split("/").pop());
+  if (p==="/api/orders/lookup" && method==="POST") {
+    const form=await bodyJSON(req);
+    const id=String(form.id||"").trim();
+    const phone=String(form.phone||"").trim();
+
+    if(!id || !phone)
+      return json({error:"Enter your order reference and purchase phone number."},400);
 
     const o=await env.DB.prepare(
-      "SELECT id,customer_name,package_id,amount,status,ticket_id,created_at FROM orders WHERE id=?"
+      "SELECT id,customer_name,phone,package_id,amount,status,ticket_id,created_at FROM orders WHERE id=?"
     ).bind(id).first();
 
-    if(!o) return json({error:"Order not found."},404);
+    if(!o || String(o.phone||"").trim()!==phone)
+      return json({error:"Order not found or phone number does not match."},404);
+
+    delete o.phone;
 
     if(o.status==="approved") {
       const access=await env.DB.prepare(
@@ -180,7 +188,7 @@ if (p==="/api/orders" && method==="POST") {
     }
 
     return json(o);
-                 }
+  }
           
 
   if (p==="/api/admin/login" && method==="POST") {
