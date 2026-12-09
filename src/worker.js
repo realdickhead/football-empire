@@ -62,64 +62,12 @@ async function route(req, env) {
   }
 
   
-  if (p==="/api/payment-details" && method==="POST") {
-    const {packageId,ticketId}=await bodyJSON(req);
+  
+if (p==="/api/payment-details" && method==="POST") {
+    const {packageId}=await bodyJSON(req);
 
     if(!["regular","vip","vvip"].includes(packageId))
       return json({error:"Choose a valid package."},400);
-
-    if(!ticketId)
-      return json({error:"Choose a football ticket first."},400);
-
-    const ticket=await env.DB.prepare(
-      "SELECT id,package_id FROM published_tickets WHERE id=? AND status='published'"
-    ).bind(ticketId).first();
-
-    if(!ticket || ticket.package_id!==packageId)
-      return json({error:"This ticket is unavailable or does not match the selected tier."},400);
-
-    const pkg=await env.DB.prepare(
-      "SELECT id,price FROM packages WHERE id=?"
-    ).bind(packageId).first();
-
-    if(!pkg) return json({error:"Choose a valid package."},400);
-
-    return json({
-      phone:await setting(env,"mpesa_phone"),
-      amount:pkg.price,
-      ticketId:ticket.id
-    });
-}
-  
-
-  
-  if (p==="/api/orders" && method==="POST") {
-    const form=await bodyJSON(req);
-
-    const name=String(form.name||"").trim();
-    const phone=String(form.phone||"").trim();
-    const packageId=String(form.packageId||"");
-    const ticketId=String(form.ticketId||"");
-    const code=String(form.transactionCode||"").trim();
-
-    if(!name||name.length>80||!phone||phone.length>20)
-      return json({error:"Enter your name and phone number."},400);
-
-    if(!["regular","vip","vvip"].includes(packageId))
-      return json({error:"Choose a valid package."},400);
-
-    if(!ticketId)
-      return json({error:"Choose a football ticket first."},400);
-
-    if(code.length>30)
-      return json({error:"M-Pesa transaction code must be 30 characters or fewer."},400);
-
-    const ticket=await env.DB.prepare(
-      "SELECT id,package_id FROM published_tickets WHERE id=? AND status='published'"
-    ).bind(ticketId).first();
-
-    if(!ticket || ticket.package_id!==packageId)
-      return json({error:"This ticket is unavailable or does not match the selected tier."},400);
 
     const pkg=await env.DB.prepare(
       "SELECT id,price FROM packages WHERE id=?"
@@ -128,28 +76,70 @@ async function route(req, env) {
     if(!pkg)
       return json({error:"Choose a valid package."},400);
 
+    return json({
+      phone:await setting(env,"mpesa_phone"),
+      amount:pkg.price,
+      packageId:pkg.id
+    });
+}
+  
+  
+
+  
+  
+if (p==="/api/orders" && method==="POST") {
+    const form=await bodyJSON(req);
+
+    const name=String(form.name||"").trim();
+    const phone=String(form.phone||"").trim();
+    const packageId=String(form.packageId||"");
+    const code=String(form.transactionCode||"").trim();
+
+    if(!name||name.length>80||!phone||phone.length>20)
+      return json({error:"Enter your name and phone number."},400);
+
+    if(!["regular","vip","vvip"].includes(packageId))
+      return json({error:"Choose a valid package."},400);
+
+    if(!code)
+      return json({error:"Enter your M-Pesa transaction code."},400);
+
+    if(code.length>30)
+      return json({error:"M-Pesa transaction code must be 30 characters or fewer."},400);
+
+    const pkg=await env.DB.prepare(
+      "SELECT id,price FROM packages WHERE id=?"
+    ).bind(packageId).first();
+
+    if(!pkg)
+      return json({error:"Choose a valid package."},400);
+
+    const duplicate=await env.DB.prepare(
+      "SELECT id FROM orders WHERE transaction_code=?"
+    ).bind(code).first();
+
+    if(duplicate)
+      return json({error:"This M-Pesa transaction code has already been submitted."},400);
+
     const id="FE-"+rand(5).toUpperCase();
     const stamp=now();
 
     await env.DB.prepare(
       "INSERT INTO orders(id,customer_name,phone,package_id,amount,transaction_code,proof_key,status,created_at,updated_at) VALUES(?,?,?,?,?,?,NULL,'pending',?,?)"
-    ).bind(id,name,phone,packageId,pkg.price,code||null,stamp,stamp).run();
-
-    await env.DB.prepare(
-      "INSERT INTO order_ticket_selection(order_id,published_ticket_id,selected_at) VALUES(?,?,?)"
-    ).bind(id,ticketId,stamp).run();
+    ).bind(id,name,phone,packageId,pkg.price,code,stamp,stamp).run();
 
     return json({
       id,
       status:"pending",
       packageId,
-      ticketId,
+      ticketId:null,
       amount:pkg.price,
       customerName:name,
       phone,
       transactionCode:code
     });
-      }
+        }
+      
   
 
   if (p.startsWith("/api/tickets/") && method==="GET") {
