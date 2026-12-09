@@ -200,9 +200,7 @@ const ticketList=$("publicTickets");
           <b>${esc(t.title)}</b>
           <p class="muted">${esc(t.package_id.toUpperCase())}</p>
           <p class="muted">Ticket code: ${esc(t.ticket_code)}</p>
-          <button class="btn" onclick="chooseTicket('${esc(t.id)}','${esc(t.package_id)}','${esc(t.title)}')">
-            Buy this ticket
-          </button>
+          <p class="muted">Available to customers after payment approval.</p>
         </div>
       `).join("")
       : "No tickets currently available.";
