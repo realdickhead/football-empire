@@ -544,12 +544,22 @@ $("createTicket").onclick=async()=>{
   }
 };
   
+
 async function loadAdminOrders(){
   try{
-    const orders=await api("/api/admin/orders");
+    const [orders,tickets]=await Promise.all([
+      api("/api/admin/orders"),
+      api("/api/admin/tickets")
+    ]);
 
     $("orders").innerHTML=orders.length
-      ? orders.map(o=>`
+      ? orders.map(o=>{
+        const availableTickets=tickets.filter(t=>
+          t.status==="published" &&
+          t.package_id===o.package_id
+        );
+
+        return `
         <div class="tip">
           <b>${esc(o.customer_name||"Customer")}</b>
           <p>Order: ${esc(o.id)}</p>
@@ -559,21 +569,39 @@ async function loadAdminOrders(){
           <p>M-Pesa code: ${esc(o.transaction_code||"Not provided")}</p>
           <p>Status: <b>${esc((o.status||"pending").toUpperCase())}</b></p>
           <small>${esc(o.created_at||"")}</small>
+
           ${o.status==="pending"?`
+            <label>Assign ticket for this order</label>
+            <select id="assign-${esc(o.id)}">
+              <option value="">Choose a published ${esc(o.package_id.toUpperCase())} ticket</option>
+              ${availableTickets.map(t=>`
+                <option value="${esc(t.id)}">
+                  ${esc(t.title)} (${esc(t.ticket_code)})
+                </option>
+              `).join("")}
+            </select>
             <p>
-              <button class="btn" onclick="setOrderDecision('${o.id}','approve')">Approve</button>
-              <button class="btn" onclick="setOrderDecision('${o.id}','reject')">Reject</button>
-            </p>`:""}
+              <button class="btn"
+                ${availableTickets.length?"":"disabled"}
+                onclick="setOrderDecision('${esc(o.id)}','approve',document.getElementById('assign-${esc(o.id)}').value)">
+                Approve and assign ticket
+              </button>
+              <button class="btn" onclick="setOrderDecision('${esc(o.id)}','reject')">Reject</button>
+            </p>
+            ${availableTickets.length?"":`<p>No published tickets are available for this package yet.</p>`}
+          `:""}
+
           ${o.status==="approved"?`
-            <p><button class="btn" onclick="setOrderDecision('${o.id}','revoke')">Revoke access</button></p>`:""}
+            <p><button class="btn" onclick="setOrderDecision('${esc(o.id)}','revoke')">Revoke access</button></p>`:""}
         </div>
-      `).join("")
+      `}).join("")
       : "No payment submissions yet.";
 
   }catch(e){
     $("orders").textContent=e.message;
   }
-}
+  }
+  
 
 async function setOrderDecision(id,decision){
   if(!confirm("Are you sure you want to "+decision+" this order?")) return;
