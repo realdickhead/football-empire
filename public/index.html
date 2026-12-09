@@ -311,7 +311,14 @@ async function renderTicketVerification(ticketId){
 
 $("lookup").onclick=async()=>{
   try{
-    const d=await api("/api/orders/"+encodeURIComponent($("lookupId").value.trim()));
+    const d=await api("/api/orders/lookup",{
+  method:"POST",
+  headers:{"content-type":"application/json"},
+  body:JSON.stringify({
+    id:$("lookupId").value.trim(),
+    phone:$("lookupPhone").value.trim()
+  })
+});
     const status=(d.status||"PENDING").toUpperCase();
 
     let s=`<div class="ticket-shell">
