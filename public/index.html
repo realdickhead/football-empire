@@ -320,6 +320,7 @@ $("lookup").onclick=async()=>{
   })
 });
     const status=(d.status||"PENDING").toUpperCase();
+const packageName=({regular:"Regular",vip:"VIP",vvip:"VVIP"})[d.package_id]||d.package_id;
 
     let s=`<div class="ticket-shell">
       <div class="membership-card ${esc(d.package_id)}">
@@ -332,10 +333,10 @@ $("lookup").onclick=async()=>{
         <div class="ticket-main">
           <div>
             <div class="ticket-kicker">TICKET PACKAGE</div>
-            <div class="ticket-tier">${esc(({regular:"Regular",vip:"VIP",vvip:"VVIP"})[d.package_id]||d.package_id)}</div>
-            <div class="ticket-label">MEMBER NAME</div>
+            <div class="ticket-tier">${esc(packageName)}</div>
+            <div class="ticket-label">CUSTOMER NAME</div>
             <div class="ticket-name">${esc(d.customer_name||"Football Empire Member")}</div>
-            <div class="ticket-label">TICKET NUMBER</div>
+            <div class="ticket-label">UNIQUE TICKET REFERENCE</div>
             <div class="ticket-id">${esc(d.ticket_id||"PENDING APPROVAL")}</div>
           </div>
           <div class="ticket-qr" id="ticketQr">
