@@ -223,7 +223,7 @@ if (p==="/api/orders" && method==="POST") {
     
     if(p.startsWith("/api/admin/orders/") && method==="POST") {
       const id=decodeURIComponent(p.split("/").pop());
-      const {decision}=await bodyJSON(req);
+      const {decision,ticketId}=await bodyJSON(req);
 
       if(!["approve","reject","revoke"].includes(decision))
         return json({error:"Invalid decision."},400);
