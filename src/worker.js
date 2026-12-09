@@ -229,8 +229,8 @@ if (p==="/api/orders" && method==="POST") {
         return json({error:"Invalid decision."},400);
 
       const o=await env.DB.prepare(
-        "SELECT id,package_id FROM orders WHERE id=?"
-      ).bind(id).first();
+  "SELECT id,package_id,status FROM orders WHERE id=?"
+).bind(id).first();
 
       if(!o) return json({error:"Order not found."},404);
 
