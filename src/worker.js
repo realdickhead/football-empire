@@ -27,7 +27,7 @@ async function route(req, env) {
   ).all();
 
   const tickets=await env.DB.prepare(
-    "SELECT id,ticket_code,package_id,title FROM published_tickets WHERE status='published' ORDER BY published_at DESC"
+    "SELECT id,package_id,title FROM published_tickets WHERE status='published' ORDER BY published_at DESC"
   ).all();
 
   const results=await env.DB.prepare(
