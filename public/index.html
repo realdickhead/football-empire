@@ -555,9 +555,10 @@ async function loadAdminOrders(){
     $("orders").innerHTML=orders.length
       ? orders.map(o=>{
         const availableTickets=tickets.filter(t=>
-          t.status==="published" &&
-          t.package_id===o.package_id
-        );
+  t.status==="published" &&
+  t.package_id===o.package_id &&
+  Number(t.assigned)===0
+);
 
         return `
         <div class="tip">
