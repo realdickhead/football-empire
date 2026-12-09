@@ -325,13 +325,13 @@ $("lookup").onclick=async()=>{
       <div class="membership-card ${esc(d.package_id)}">
         <div class="ticket-top">
           <div class="ticket-brand">FOOTBALL <span>EMPIRE</span>
-            <div class="ticket-kicker" style="margin-top:5px">DIGITAL MEMBERSHIP PASS</div>
+            <div class="ticket-kicker" style="margin-top:5px">SINGLE-PURCHASE DIGITAL TICKET</div>
           </div>
-          <div class="ticket-tag">OFFICIAL MEMBER</div>
+          <div class="ticket-tag">OFFICIAL TICKET</div>
         </div>
         <div class="ticket-main">
           <div>
-            <div class="ticket-kicker">MEMBERSHIP TIER</div>
+            <div class="ticket-kicker">TICKET PACKAGE</div>
             <div class="ticket-tier">${esc(({regular:"Regular",vip:"VIP",vvip:"VVIP"})[d.package_id]||d.package_id)}</div>
             <div class="ticket-label">MEMBER NAME</div>
             <div class="ticket-name">${esc(d.customer_name||"Football Empire Member")}</div>
