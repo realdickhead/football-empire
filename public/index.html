@@ -63,7 +63,11 @@
   </section>
 <section id="payment" class="panel hidden"><h2>Complete your payment</h2><p class="sub">Your selected package: <b id="chosen"></b></p><div class="status"><div>Pay via M-Pesa to:</div><h2 id="mpesa" style="margin:7px 0"></h2><b id="amount"></b><button class="btn" id="copy" type="button">Copy number</button></div>
 <form id="orderForm"><input type="hidden" id="packageId"><div class="grid2"><div><label>Your full name</label><input id="name" required maxlength="80"></div><div><label>Phone number</label><input id="phone" required placeholder="07XXXXXXXX or 254..." maxlength="20"></div></div><label>M-Pesa transaction code (if available)</label><input id="code" maxlength="30" placeholder="e.g. QWE123ABC"><small>After submitting your order, use the WhatsApp button to send your M-Pesa screenshot. Attach the screenshot in WhatsApp before sending. Your membership is activated only after we verify the payment.</small><p><button class="btn" type="submit">Create payment order</button></p></form><div id="orderResult" class="status hidden"></div></section>
-<section id="status" class="panel"><h2>Check your order</h2><p class="sub">Enter the order reference you received after submitting payment.</p><div class="grid2"><input id="lookupId" placeholder="FE-XXXXXXXXXX"><button class="btn" id="lookup">Check status</button></div><div id="lookupResult"></div></section>
+<section id="status" class="panel"><h2>Check your order</h2><p class="sub">Enter the order reference you received after submitting payment.</p><div class="grid2"><input id="lookupId" placeholder="FE-XXXXXXXXXX">
+<input id="lookupPhone" type="tel" placeholder="Phone number used during purchase">
+<button class="btn" id="lookup">Check status</button>
+</div>
+<div id="lookupResult"></div></section>
 <section id="ticketVerify" class="panel hidden"><h2>Membership ticket verification</h2><div id="ticketVerifyResult"></div></section>
 
 <section id="admin" class="panel"><h2>Administrator</h2><p class="sub">Private management area. Only the site administrator can access customer submissions and payment records.</p><div id="adminLogin"><label>Admin password</label><input id="adminPassword" type="password"><p><button class="btn" id="login">Log in</button></p></div><div id="adminArea" class="hidden"><button class="btn" id="logout">Log out</button><div class="grid2"><div><h3>Payment submissions</h3><div id="orders">Loading…</div></div><div><h3>Package prices (KES)</h3><label>Regular</label><input id="priceRegular" type="number" min="1"><label>VIP</label><input id="priceVip" type="number" min="1"><label>VVIP</label><input id="priceVvip" type="number" min="1"><button class="btn" id="savePrices">Save package prices</button><h3>Settings</h3><label>M-Pesa phone</label><input id="setMpesa"><label>WhatsApp group invite link</label><input id="setGroup" placeholder="Paste your group invite link"><label>WhatsApp support short link</label><input id="setSupport"><button class="btn" id="saveSettings">Save settings</button><h3>Publish betting tips</h3><label>Title</label><input id="tipTitle"><label>Tip details</label><textarea id="tipBody"></textarea><label>Membership tier</label><select id="tipTier"><option value="regular">Regular</option><option value="vip">VIP</option><option value="vvip">VVIP</option></select><p><button class="btn" id="publishTip">Publish tip</button></p>
@@ -199,10 +203,8 @@ const ticketList=$("publicTickets");
         <div class="tip">
           <b>${esc(t.title)}</b>
           <p class="muted">${esc(t.package_id.toUpperCase())}</p>
-          <p class="muted">Ticket code: ${esc(t.ticket_code)}</p>
-          <button class="btn" onclick="chooseTicket('${esc(t.id)}','${esc(t.package_id)}','${esc(t.title)}')">
-            Buy this ticket
-          </button>
+          
+          <p class="muted">Available to customers after payment approval.</p>
         </div>
       `).join("")
       : "No tickets currently available.";
@@ -211,32 +213,32 @@ const ticketList=$("publicTickets");
   
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
-function choose(id,name,price){
-  alert("Please choose an available football ticket below before making payment.");
-}
-
-async function chooseTicket(ticketId,packageId,title){
+async function choose(id,name,price){
   try{
     const d=await api("/api/payment-details",{
       method:"POST",
       headers:{"content-type":"application/json"},
-      body:JSON.stringify({packageId,ticketId})
+      body:JSON.stringify({packageId:id})
     });
 
-    $("orderForm").dataset.ticketId=ticketId;
+    
     $("payment").classList.remove("hidden");
-    $("chosen").textContent=title+" ("+packageId.toUpperCase()+")";
-    $("amount").textContent="Amount payable: KES "+d.amount.toLocaleString();
+    $("chosen").textContent=name;
+    $("amount").textContent="Amount payable: KES "+Number(d.amount).toLocaleString();
     $("mpesa").textContent=d.phone;
-    $("packageId").value=packageId;
+    $("packageId").value=id;
     $("orderResult").classList.add("hidden");
     $("payment").scrollIntoView({behavior:"smooth"});
   }catch(err){
     alert(err.message);
   }
   }
+
+
   
 $("copy").onclick=()=>navigator.clipboard.writeText($("mpesa").textContent).then(()=>$("copy").textContent="Copied!");
+
+
 
 $("orderForm").onsubmit=async e=>{
   e.preventDefault();
@@ -245,31 +247,26 @@ $("orderForm").onsubmit=async e=>{
     name:$("name").value.trim(),
     phone:$("phone").value.trim(),
     packageId:$("packageId").value,
-    ticketId:$("orderForm").dataset.ticketId||"",
     transactionCode:$("code").value.trim()
   };
 
-  if(!payload.ticketId){
-    alert("Please select a football ticket first.");
-    return;
-  }
-
   try{
-    let d=await api("/api/orders",{
+    const d=await api("/api/orders",{
       method:"POST",
       headers:{"content-type":"application/json"},
       body:JSON.stringify(payload)
     });
 
-    const message=`Hello Football Empire. I have made payment for my selected football ticket.
+    const message=`Hello Football Empire. I have submitted payment for a football ticket.
+
 Order reference: ${d.id}
 Name: ${d.customerName}
 Phone: ${d.phone}
 Package: ${d.packageId.toUpperCase()}
-Ticket ID: ${d.ticketId}
 Amount: KES ${d.amount}
-M-Pesa transaction code: ${d.transactionCode||"I will attach my M-Pesa screenshot"}
-Please verify my payment. I am attaching my M-Pesa screenshot.`;
+M-Pesa transaction code: ${d.transactionCode}
+
+Please verify my payment and assign my ticket.`;
 
     const wa=(supportLink||"https://wa.me/message/ALWPI6S4AYACB1")+"?text="+encodeURIComponent(message);
 
@@ -280,12 +277,13 @@ Please verify my payment. I am attaching my M-Pesa screenshot.`;
       <a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Send payment screenshot on WhatsApp</a>`;
 
     $("orderForm").reset();
-    delete $("orderForm").dataset.ticketId;
     $("packageId").value=d.packageId;
+
   }catch(err){
     alert(err.message);
   }
 };
+  
   
 
 async function renderTicketVerification(ticketId){
@@ -296,7 +294,7 @@ async function renderTicketVerification(ticketId){
 
     $("ticketVerifyResult").innerHTML=d.valid
       ? `<div class="status">
-          <b>Valid Football Empire membership</b>
+          <b>Valid Football Empire ticket</b>
           <p>Ticket: <b>${esc(d.ticketId)}</b></p>
           <p>Package: <b>${esc(d.packageName)}</b></p>
           <p>Status: APPROVED</p>
@@ -313,24 +311,32 @@ async function renderTicketVerification(ticketId){
 
 $("lookup").onclick=async()=>{
   try{
-    const d=await api("/api/orders/"+encodeURIComponent($("lookupId").value.trim()));
+    const d=await api("/api/orders/lookup",{
+  method:"POST",
+  headers:{"content-type":"application/json"},
+  body:JSON.stringify({
+    id:$("lookupId").value.trim(),
+    phone:$("lookupPhone").value.trim()
+  })
+});
     const status=(d.status||"PENDING").toUpperCase();
+const packageName=({regular:"Regular",vip:"VIP",vvip:"VVIP"})[d.package_id]||d.package_id;
 
     let s=`<div class="ticket-shell">
       <div class="membership-card ${esc(d.package_id)}">
         <div class="ticket-top">
           <div class="ticket-brand">FOOTBALL <span>EMPIRE</span>
-            <div class="ticket-kicker" style="margin-top:5px">DIGITAL MEMBERSHIP PASS</div>
+            <div class="ticket-kicker" style="margin-top:5px">SINGLE-PURCHASE DIGITAL TICKET</div>
           </div>
-          <div class="ticket-tag">OFFICIAL MEMBER</div>
+          <div class="ticket-tag">OFFICIAL TICKET</div>
         </div>
         <div class="ticket-main">
           <div>
-            <div class="ticket-kicker">MEMBERSHIP TIER</div>
-            <div class="ticket-tier">${esc(({regular:"Regular",vip:"VIP",vvip:"VVIP"})[d.package_id]||d.package_id)}</div>
-            <div class="ticket-label">MEMBER NAME</div>
+            <div class="ticket-kicker">TICKET PACKAGE</div>
+            <div class="ticket-tier">${esc(packageName)}</div>
+            <div class="ticket-label">CUSTOMER NAME</div>
             <div class="ticket-name">${esc(d.customer_name||"Football Empire Member")}</div>
-            <div class="ticket-label">TICKET NUMBER</div>
+            <div class="ticket-label">UNIQUE TICKET REFERENCE</div>
             <div class="ticket-id">${esc(d.ticket_id||"PENDING APPROVAL")}</div>
           </div>
           <div class="ticket-qr" id="ticketQr">
@@ -544,12 +550,23 @@ $("createTicket").onclick=async()=>{
   }
 };
   
+
 async function loadAdminOrders(){
   try{
-    const orders=await api("/api/admin/orders");
+    const [orders,tickets]=await Promise.all([
+      api("/api/admin/orders"),
+      api("/api/admin/tickets")
+    ]);
 
     $("orders").innerHTML=orders.length
-      ? orders.map(o=>`
+      ? orders.map(o=>{
+        const availableTickets=tickets.filter(t=>
+  t.status==="published" &&
+  t.package_id===o.package_id &&
+  Number(t.assigned)===0
+);
+
+        return `
         <div class="tip">
           <b>${esc(o.customer_name||"Customer")}</b>
           <p>Order: ${esc(o.id)}</p>
@@ -559,30 +576,54 @@ async function loadAdminOrders(){
           <p>M-Pesa code: ${esc(o.transaction_code||"Not provided")}</p>
           <p>Status: <b>${esc((o.status||"pending").toUpperCase())}</b></p>
           <small>${esc(o.created_at||"")}</small>
+
           ${o.status==="pending"?`
+            <label>Assign ticket for this order</label>
+            <select id="assign-${esc(o.id)}">
+              <option value="">Choose a published ${esc(o.package_id.toUpperCase())} ticket</option>
+              ${availableTickets.map(t=>`
+                <option value="${esc(t.id)}">
+                  ${esc(t.title)} (${esc(t.ticket_code)})
+                </option>
+              `).join("")}
+            </select>
             <p>
-              <button class="btn" onclick="setOrderDecision('${o.id}','approve')">Approve</button>
-              <button class="btn" onclick="setOrderDecision('${o.id}','reject')">Reject</button>
-            </p>`:""}
+              <button class="btn"
+                ${availableTickets.length?"":"disabled"}
+                onclick="setOrderDecision('${esc(o.id)}','approve',document.getElementById('assign-${esc(o.id)}').value)">
+                Approve and assign ticket
+              </button>
+              <button class="btn" onclick="setOrderDecision('${esc(o.id)}','reject')">Reject</button>
+            </p>
+            ${availableTickets.length?"":`<p>No published tickets are available for this package yet.</p>`}
+          `:""}
+
           ${o.status==="approved"?`
-            <p><button class="btn" onclick="setOrderDecision('${o.id}','revoke')">Revoke access</button></p>`:""}
+            <p><button class="btn" onclick="setOrderDecision('${esc(o.id)}','revoke')">Revoke access</button></p>`:""}
         </div>
-      `).join("")
+      `}).join("")
       : "No payment submissions yet.";
 
   }catch(e){
     $("orders").textContent=e.message;
   }
-}
+  }
+  
 
-async function setOrderDecision(id,decision){
+
+async function setOrderDecision(id,decision,ticketId=""){
+  if(decision==="approve" && !ticketId){
+    alert("Please select a ticket before approving this payment.");
+    return;
+  }
+
   if(!confirm("Are you sure you want to "+decision+" this order?")) return;
 
   try{
     await api("/api/admin/orders/"+encodeURIComponent(id),{
       method:"POST",
       headers:{"content-type":"application/json"},
-      body:JSON.stringify({decision})
+      body:JSON.stringify({decision,ticketId})
     });
 
     await loadAdminOrders();
@@ -591,7 +632,8 @@ async function setOrderDecision(id,decision){
   }catch(e){
     alert(e.message);
   }
-}
+  }
+  
 
 async function adminLoad(){
   const [packages,settings]=await Promise.all([

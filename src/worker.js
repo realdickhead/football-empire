@@ -27,7 +27,7 @@ async function route(req, env) {
   ).all();
 
   const tickets=await env.DB.prepare(
-    "SELECT id,ticket_code,package_id,title FROM published_tickets WHERE status='published' ORDER BY published_at DESC"
+    "SELECT id,package_id,title FROM published_tickets WHERE status='published' ORDER BY published_at DESC"
   ).all();
 
   const results=await env.DB.prepare(
@@ -62,64 +62,12 @@ async function route(req, env) {
   }
 
   
-  if (p==="/api/payment-details" && method==="POST") {
-    const {packageId,ticketId}=await bodyJSON(req);
+  
+if (p==="/api/payment-details" && method==="POST") {
+    const {packageId}=await bodyJSON(req);
 
     if(!["regular","vip","vvip"].includes(packageId))
       return json({error:"Choose a valid package."},400);
-
-    if(!ticketId)
-      return json({error:"Choose a football ticket first."},400);
-
-    const ticket=await env.DB.prepare(
-      "SELECT id,package_id FROM published_tickets WHERE id=? AND status='published'"
-    ).bind(ticketId).first();
-
-    if(!ticket || ticket.package_id!==packageId)
-      return json({error:"This ticket is unavailable or does not match the selected tier."},400);
-
-    const pkg=await env.DB.prepare(
-      "SELECT id,price FROM packages WHERE id=?"
-    ).bind(packageId).first();
-
-    if(!pkg) return json({error:"Choose a valid package."},400);
-
-    return json({
-      phone:await setting(env,"mpesa_phone"),
-      amount:pkg.price,
-      ticketId:ticket.id
-    });
-}
-  
-
-  
-  if (p==="/api/orders" && method==="POST") {
-    const form=await bodyJSON(req);
-
-    const name=String(form.name||"").trim();
-    const phone=String(form.phone||"").trim();
-    const packageId=String(form.packageId||"");
-    const ticketId=String(form.ticketId||"");
-    const code=String(form.transactionCode||"").trim();
-
-    if(!name||name.length>80||!phone||phone.length>20)
-      return json({error:"Enter your name and phone number."},400);
-
-    if(!["regular","vip","vvip"].includes(packageId))
-      return json({error:"Choose a valid package."},400);
-
-    if(!ticketId)
-      return json({error:"Choose a football ticket first."},400);
-
-    if(code.length>30)
-      return json({error:"M-Pesa transaction code must be 30 characters or fewer."},400);
-
-    const ticket=await env.DB.prepare(
-      "SELECT id,package_id FROM published_tickets WHERE id=? AND status='published'"
-    ).bind(ticketId).first();
-
-    if(!ticket || ticket.package_id!==packageId)
-      return json({error:"This ticket is unavailable or does not match the selected tier."},400);
 
     const pkg=await env.DB.prepare(
       "SELECT id,price FROM packages WHERE id=?"
@@ -128,47 +76,130 @@ async function route(req, env) {
     if(!pkg)
       return json({error:"Choose a valid package."},400);
 
+    return json({
+      phone:await setting(env,"mpesa_phone"),
+      amount:pkg.price,
+      packageId:pkg.id
+    });
+}
+  
+  
+
+  
+  
+if (p==="/api/orders" && method==="POST") {
+    const form=await bodyJSON(req);
+
+    const name=String(form.name||"").trim();
+    const phone=String(form.phone||"").trim();
+    const packageId=String(form.packageId||"");
+    const code=String(form.transactionCode||"").trim();
+
+    if(!name||name.length>80||!phone||phone.length>20)
+      return json({error:"Enter your name and phone number."},400);
+
+    if(!["regular","vip","vvip"].includes(packageId))
+      return json({error:"Choose a valid package."},400);
+
+    if(!code)
+      return json({error:"Enter your M-Pesa transaction code."},400);
+
+    if(code.length>30)
+      return json({error:"M-Pesa transaction code must be 30 characters or fewer."},400);
+
+    const pkg=await env.DB.prepare(
+      "SELECT id,price FROM packages WHERE id=?"
+    ).bind(packageId).first();
+
+    if(!pkg)
+      return json({error:"Choose a valid package."},400);
+
+    const duplicate=await env.DB.prepare(
+      "SELECT id FROM orders WHERE transaction_code=?"
+    ).bind(code).first();
+
+    if(duplicate)
+      return json({error:"This M-Pesa transaction code has already been submitted."},400);
+
     const id="FE-"+rand(5).toUpperCase();
     const stamp=now();
 
     await env.DB.prepare(
       "INSERT INTO orders(id,customer_name,phone,package_id,amount,transaction_code,proof_key,status,created_at,updated_at) VALUES(?,?,?,?,?,?,NULL,'pending',?,?)"
-    ).bind(id,name,phone,packageId,pkg.price,code||null,stamp,stamp).run();
-
-    await env.DB.prepare(
-      "INSERT INTO order_ticket_selection(order_id,published_ticket_id,selected_at) VALUES(?,?,?)"
-    ).bind(id,ticketId,stamp).run();
+    ).bind(id,name,phone,packageId,pkg.price,code,stamp,stamp).run();
 
     return json({
       id,
       status:"pending",
       packageId,
-      ticketId,
+      ticketId:null,
       amount:pkg.price,
       customerName:name,
       phone,
       transactionCode:code
     });
-      }
+        }
+      
   
 
   if (p.startsWith("/api/tickets/") && method==="GET") {
     const ticketId=decodeURIComponent(p.split("/").pop());
     const row=await env.DB.prepare("SELECT ticket_id,package_id,status FROM orders WHERE ticket_id=?").bind(ticketId).first();
-    if(!row) return json({error:"Membership ticket not found."},404);
+    if(!row) return json({error:"Football Empire ticket not found."},404);
     const names={regular:"Regular",vip:"VIP",vvip:"VVIP"};
     return json({valid:row.status==="approved",ticketId:row.ticket_id,packageId:row.package_id,packageName:names[row.package_id]||row.package_id,status:row.status});
   }
 
   
-  if (p.startsWith("/api/orders/") && method==="GET") {
-    const id=decodeURIComponent(p.split("/").pop());
+  if (p==="/api/orders/lookup" && method==="POST") {
+    const form=await bodyJSON(req);
+    const id=String(form.id||"").trim();
+    const phone=String(form.phone||"").trim();
+    if(!id || !phone)
+      return json({error:"Enter your order reference and purchase phone number."},400);
+const ip=req.headers.get("CF-Connecting-IP")||"unknown";
+const ipHash=Array.from(
+  new Uint8Array(
+    await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(ip)
+    )
+  )
+).map(b=>b.toString(16).padStart(2,"0")).join("");
+
+const nowSeconds=Math.floor(Date.now()/1000);
+const cutoff=nowSeconds-900;
+
+await env.DB.prepare(`
+  INSERT INTO lookup_rate_limits(ip_hash,window_start,attempts)
+  VALUES(?,?,1)
+  ON CONFLICT(ip_hash) DO UPDATE SET
+    window_start=CASE
+      WHEN lookup_rate_limits.window_start<=? THEN excluded.window_start
+      ELSE lookup_rate_limits.window_start
+    END,
+    attempts=CASE
+      WHEN lookup_rate_limits.window_start<=? THEN 1
+      ELSE lookup_rate_limits.attempts+1
+    END
+`).bind(ipHash,nowSeconds,cutoff,cutoff).run();
+
+const attempts=await env.DB.prepare(
+  "SELECT attempts FROM lookup_rate_limits WHERE ip_hash=?"
+).bind(ipHash).first();
+
+if(attempts && attempts.attempts>5)
+  return json({error:"Too many lookup attempts. Please try again after 15 minutes."},429);
+    
 
     const o=await env.DB.prepare(
-      "SELECT id,customer_name,package_id,amount,status,ticket_id,created_at FROM orders WHERE id=?"
+      "SELECT id,customer_name,phone,package_id,amount,status,ticket_id,created_at FROM orders WHERE id=?"
     ).bind(id).first();
 
-    if(!o) return json({error:"Order not found."},404);
+    if(!o || String(o.phone||"").trim()!==phone)
+      return json({error:"Order not found or phone number does not match."},404);
+
+    delete o.phone;
 
     if(o.status==="approved") {
       const access=await env.DB.prepare(
@@ -190,7 +221,7 @@ async function route(req, env) {
     }
 
     return json(o);
-                 }
+  }
           
 
   if (p==="/api/admin/login" && method==="POST") {
@@ -233,60 +264,70 @@ async function route(req, env) {
     
     if(p.startsWith("/api/admin/orders/") && method==="POST") {
       const id=decodeURIComponent(p.split("/").pop());
-      const {decision}=await bodyJSON(req);
+      const {decision,ticketId}=await bodyJSON(req);
 
       if(!["approve","reject","revoke"].includes(decision))
         return json({error:"Invalid decision."},400);
 
       const o=await env.DB.prepare(
-        "SELECT id,package_id FROM orders WHERE id=?"
-      ).bind(id).first();
+  "SELECT id,package_id,status FROM orders WHERE id=?"
+).bind(id).first();
 
       if(!o) return json({error:"Order not found."},404);
 
       if(decision==="approve") {
-        const selected=await env.DB.prepare(
-          "SELECT s.published_ticket_id,t.package_id FROM order_ticket_selection s JOIN published_tickets t ON t.id=s.published_ticket_id WHERE s.order_id=?"
-        ).bind(id).first();
+        if(o.status!=="pending")
+          return json({error:"Only pending orders can be approved."},400);
 
-        if(!selected || selected.package_id!==o.package_id)
-          return json({error:"The selected ticket is missing or does not match this order. Access was not granted."},400);
+        if(!ticketId)
+          return json({error:"Select a ticket before approving this order."},400);
+
+        const selected=await env.DB.prepare(
+          "SELECT id,package_id,status FROM published_tickets WHERE id=?"
+        ).bind(ticketId).first();
+
+        if(!selected || selected.status!=="published" || selected.package_id!==o.package_id)
+          return json({error:"This ticket is unavailable or does not match the order package."},400);
 
         const ticket="FEM-"+rand(6).toUpperCase();
         const stamp=now();
 
-        await env.DB.prepare(
-          "INSERT INTO ticket_access(order_id,published_ticket_id,granted_at) VALUES(?,?,?) ON CONFLICT(order_id) DO UPDATE SET published_ticket_id=excluded.published_ticket_id,granted_at=excluded.granted_at"
-        ).bind(id,selected.published_ticket_id,stamp).run();
+        const results=await env.DB.batch([
+          env.DB.prepare(
+            "INSERT INTO ticket_access(order_id,published_ticket_id,granted_at) SELECT ?,id,? FROM published_tickets WHERE id=? AND package_id=? AND status='published' AND NOT EXISTS(SELECT 1 FROM ticket_access WHERE published_ticket_id=?) AND EXISTS(SELECT 1 FROM orders WHERE id=? AND status='pending')"
+          ).bind(id,stamp,ticketId,o.package_id,ticketId,id),
 
-        await env.DB.prepare(
-          "UPDATE orders SET status='approved',ticket_id=?,updated_at=? WHERE id=?"
-        ).bind(ticket,stamp,id).run();
+          env.DB.prepare(
+            "UPDATE orders SET status='approved',ticket_id=?,updated_at=? WHERE id=? AND status='pending' AND EXISTS(SELECT 1 FROM ticket_access WHERE order_id=? AND published_ticket_id=?)"
+          ).bind(ticket,stamp,id,id,ticketId)
+        ]);
+
+        if(!results[0].meta.changes)
+          return json({error:"This ticket is already assigned or unavailable. Refresh and choose another ticket."},409);
 
         return json({ok:true,ticket});
-      }
+                         }
 
-      if(decision==="revoke") {
-        await env.DB.prepare(
-          "DELETE FROM ticket_access WHERE order_id=?"
-        ).bind(id).run();
+     if(decision==="revoke") {
+        if(o.status!=="approved")
+          return json({error:"Only approved orders can be revoked."},400);
 
         await env.DB.prepare(
-          "UPDATE orders SET status='revoked',updated_at=? WHERE id=?"
+          "UPDATE orders SET status='revoked',updated_at=? WHERE id=? AND status='approved'"
         ).bind(now(),id).run();
+
+                return json({ok:true,ticket:null});
       } else {
-        await env.DB.prepare(
-          "DELETE FROM ticket_access WHERE order_id=?"
-        ).bind(id).run();
+        if(o.status!=="pending")
+          return json({error:"Only pending orders can be rejected."},400);
 
         await env.DB.prepare(
-          "UPDATE orders SET status='rejected',ticket_id=NULL,updated_at=? WHERE id=?"
+          "UPDATE orders SET status='rejected',ticket_id=NULL,updated_at=? WHERE id=? AND status='pending'"
         ).bind(now(),id).run();
       }
 
-      return json({ok:true,ticket:null});
-          }
-         
+            return json({ok:true,ticket:null});
+    }
 
     if(p==="/api/admin/tips" && method==="GET") {
       const r=await env.DB.prepare("SELECT * FROM tips ORDER BY id DESC LIMIT 100").all();
@@ -307,7 +348,7 @@ async function route(req, env) {
 
     if(p==="/api/admin/tickets" && method==="GET") {
       const r=await env.DB.prepare(
-        "SELECT id,ticket_code,package_id,title,selections_text,screenshot_url,status,created_at,published_at FROM published_tickets ORDER BY created_at DESC LIMIT 200"
+        "SELECT p.id,p.ticket_code,p.package_id,p.title,p.selections_text,p.screenshot_url,p.status,p.created_at,p.published_at,CASE WHEN ta.published_ticket_id IS NULL THEN 0 ELSE 1 END AS assigned FROM published_tickets p LEFT JOIN ticket_access ta ON ta.published_ticket_id=p.id ORDER BY p.created_at DESC LIMIT 200"
       ).all();
       return json(r.results);
     }
