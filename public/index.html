@@ -379,7 +379,19 @@ const packageName=({regular:"Regular",vip:"VIP",vvip:"VVIP"})[d.package_id]||d.p
     }
 
     $("lookupResult").innerHTML=s;
+if(status==="APPROVED" && d.ticket_id){
+  const qrBox=$("ticketQr");
 
+  if(qrBox && typeof QRCode!=="undefined"){
+    qrBox.innerHTML="";
+
+    new QRCode(qrBox,{
+      text:"https://football-empire.mullermackenzie2.workers.dev/api/tickets/"+encodeURIComponent(d.ticket_id),
+      width:110,
+      height:110
+    });
+  }
+  }
   }catch(e){
     $("lookupResult").textContent=e.message;
   }
