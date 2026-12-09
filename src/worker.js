@@ -267,14 +267,16 @@ if (p==="/api/orders" && method==="POST") {
         return json({ok:true,ticket});
                          }
 
-      if(decision==="revoke") {
-        await env.DB.prepare(
-          "DELETE FROM ticket_access WHERE order_id=?"
-        ).bind(id).run();
+     if(decision==="revoke") {
+        if(o.status!=="approved")
+          return json({error:"Only approved orders can be revoked."},400);
 
         await env.DB.prepare(
-          "UPDATE orders SET status='revoked',updated_at=? WHERE id=?"
+          "UPDATE orders SET status='revoked',updated_at=? WHERE id=? AND status='approved'"
         ).bind(now(),id).run();
+
+        return json({ok:true,ticket:null});
+     } 
       } else {
         await env.DB.prepare(
           "DELETE FROM ticket_access WHERE order_id=?"
