@@ -235,26 +235,37 @@ if (p==="/api/orders" && method==="POST") {
       if(!o) return json({error:"Order not found."},404);
 
       if(decision==="approve") {
-        const selected=await env.DB.prepare(
-          "SELECT s.published_ticket_id,t.package_id FROM order_ticket_selection s JOIN published_tickets t ON t.id=s.published_ticket_id WHERE s.order_id=?"
-        ).bind(id).first();
+        if(o.status!=="pending")
+          return json({error:"Only pending orders can be approved."},400);
 
-        if(!selected || selected.package_id!==o.package_id)
-          return json({error:"The selected ticket is missing or does not match this order. Access was not granted."},400);
+        if(!ticketId)
+          return json({error:"Select a ticket before approving this order."},400);
+
+        const selected=await env.DB.prepare(
+          "SELECT id,package_id,status FROM published_tickets WHERE id=?"
+        ).bind(ticketId).first();
+
+        if(!selected || selected.status!=="published" || selected.package_id!==o.package_id)
+          return json({error:"This ticket is unavailable or does not match the order package."},400);
 
         const ticket="FEM-"+rand(6).toUpperCase();
         const stamp=now();
 
-        await env.DB.prepare(
-          "INSERT INTO ticket_access(order_id,published_ticket_id,granted_at) VALUES(?,?,?) ON CONFLICT(order_id) DO UPDATE SET published_ticket_id=excluded.published_ticket_id,granted_at=excluded.granted_at"
-        ).bind(id,selected.published_ticket_id,stamp).run();
+        const results=await env.DB.batch([
+          env.DB.prepare(
+            "INSERT INTO ticket_access(order_id,published_ticket_id,granted_at) SELECT ?,id,? FROM published_tickets WHERE id=? AND package_id=? AND status='published' AND NOT EXISTS(SELECT 1 FROM ticket_access WHERE published_ticket_id=?) AND EXISTS(SELECT 1 FROM orders WHERE id=? AND status='pending')"
+          ).bind(id,stamp,ticketId,o.package_id,ticketId,id),
 
-        await env.DB.prepare(
-          "UPDATE orders SET status='approved',ticket_id=?,updated_at=? WHERE id=?"
-        ).bind(ticket,stamp,id).run();
+          env.DB.prepare(
+            "UPDATE orders SET status='approved',ticket_id=?,updated_at=? WHERE id=? AND status='pending' AND EXISTS(SELECT 1 FROM ticket_access WHERE order_id=? AND published_ticket_id=?)"
+          ).bind(ticket,stamp,id,id,ticketId)
+        ]);
+
+        if(!results[0].meta.changes)
+          return json({error:"This ticket is already assigned or unavailable. Refresh and choose another ticket."},409);
 
         return json({ok:true,ticket});
-      }
+                         }
 
       if(decision==="revoke") {
         await env.DB.prepare(
