@@ -155,7 +155,39 @@ if (p==="/api/orders" && method==="POST") {
     const form=await bodyJSON(req);
     const id=String(form.id||"").trim();
     const phone=String(form.phone||"").trim();
+const ip=req.headers.get("CF-Connecting-IP")||"unknown";
+const ipHash=Array.from(
+  new Uint8Array(
+    await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(ip)
+    )
+  )
+).map(b=>b.toString(16).padStart(2,"0")).join("");
 
+const nowSeconds=Math.floor(Date.now()/1000);
+const cutoff=nowSeconds-900;
+
+await env.DB.prepare(`
+  INSERT INTO lookup_rate_limits(ip_hash,window_start,attempts)
+  VALUES(?,?,1)
+  ON CONFLICT(ip_hash) DO UPDATE SET
+    window_start=CASE
+      WHEN lookup_rate_limits.window_start<=? THEN excluded.window_start
+      ELSE lookup_rate_limits.window_start
+    END,
+    attempts=CASE
+      WHEN lookup_rate_limits.window_start<=? THEN 1
+      ELSE lookup_rate_limits.attempts+1
+    END
+`).bind(ipHash,nowSeconds,cutoff,cutoff).run();
+
+const attempts=await env.DB.prepare(
+  "SELECT attempts FROM lookup_rate_limits WHERE ip_hash=?"
+).bind(ipHash).first();
+
+if(attempts && attempts.attempts>5)
+  return json({error:"Too many lookup attempts. Please try again after 15 minutes."},429);
     if(!id || !phone)
       return json({error:"Enter your order reference and purchase phone number."},400);
 
