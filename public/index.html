@@ -230,26 +230,7 @@ async function choose(id,name,price){
   }
   }
 
-async function chooseTicket(ticketId,packageId,title){
-  try{
-    const d=await api("/api/payment-details",{
-      method:"POST",
-      headers:{"content-type":"application/json"},
-      body:JSON.stringify({packageId,ticketId})
-    });
 
-    $("orderForm").dataset.ticketId=ticketId;
-    $("payment").classList.remove("hidden");
-    $("chosen").textContent=title+" ("+packageId.toUpperCase()+")";
-    $("amount").textContent="Amount payable: KES "+d.amount.toLocaleString();
-    $("mpesa").textContent=d.phone;
-    $("packageId").value=packageId;
-    $("orderResult").classList.add("hidden");
-    $("payment").scrollIntoView({behavior:"smooth"});
-  }catch(err){
-    alert(err.message);
-  }
-  }
   
 $("copy").onclick=()=>navigator.clipboard.writeText($("mpesa").textContent).then(()=>$("copy").textContent="Copied!");
 
@@ -268,7 +249,19 @@ $("orderForm").onsubmit=async e=>{
     alert("Please select a football ticket first.");
     return;
   }
+$("orderForm").onsubmit=async e=>{
+  e.preventDefault();
 
+  const payload={
+    name:$("name").value.trim(),
+    phone:$("phone").value.trim(),
+    packageId:$("packageId").value,
+    
+    transactionCode:$("code").value.trim()
+  };
+
+  
+  
   try{
     let d=await api("/api/orders",{
       method:"POST",
@@ -276,31 +269,16 @@ $("orderForm").onsubmit=async e=>{
       body:JSON.stringify(payload)
     });
 
-    const message=`Hello Football Empire. I have made payment for my selected football ticket.
+    const message=`Hello Football Empire. I have submitted payment for a football ticket.
+
 Order reference: ${d.id}
 Name: ${d.customerName}
 Phone: ${d.phone}
 Package: ${d.packageId.toUpperCase()}
-Ticket ID: ${d.ticketId}
 Amount: KES ${d.amount}
-M-Pesa transaction code: ${d.transactionCode||"I will attach my M-Pesa screenshot"}
-Please verify my payment. I am attaching my M-Pesa screenshot.`;
+M-Pesa transaction code: ${d.transactionCode}
 
-    const wa=(supportLink||"https://wa.me/message/ALWPI6S4AYACB1")+"?text="+encodeURIComponent(message);
-
-    $("orderResult").classList.remove("hidden");
-    $("orderResult").innerHTML=`<b>Order created: ${esc(d.id)}</b>
-      <p>Save this reference. Your payment is pending manual verification.</p>
-      <p>Next, tap the WhatsApp button, attach your M-Pesa screenshot in the chat, and press Send. You must send the message yourself.</p>
-      <a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Send payment screenshot on WhatsApp</a>`;
-
-    $("orderForm").reset();
-    delete $("orderForm").dataset.ticketId;
-    $("packageId").value=d.packageId;
-  }catch(err){
-    alert(err.message);
-  }
-};
+Please verify my payment and assign my ticket.`;
   
 
 async function renderTicketVerification(ticketId){
