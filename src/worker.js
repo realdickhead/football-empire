@@ -278,17 +278,15 @@ if (p==="/api/orders" && method==="POST") {
         return json({ok:true,ticket:null});
      } 
       } else {
-        await env.DB.prepare(
-          "DELETE FROM ticket_access WHERE order_id=?"
-        ).bind(id).run();
+        if(o.status!=="pending")
+          return json({error:"Only pending orders can be rejected."},400);
 
         await env.DB.prepare(
-          "UPDATE orders SET status='rejected',ticket_id=NULL,updated_at=? WHERE id=?"
+          "UPDATE orders SET status='rejected',ticket_id=NULL,updated_at=? WHERE id=? AND status='pending'"
         ).bind(now(),id).run();
       }
 
       return json({ok:true,ticket:null});
-          }
          
 
     if(p==="/api/admin/tips" && method==="GET") {
