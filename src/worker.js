@@ -307,7 +307,7 @@ if (p==="/api/orders" && method==="POST") {
 
     if(p==="/api/admin/tickets" && method==="GET") {
       const r=await env.DB.prepare(
-        "SELECT id,ticket_code,package_id,title,selections_text,screenshot_url,status,created_at,published_at FROM published_tickets ORDER BY created_at DESC LIMIT 200"
+        "SELECT p.id,p.ticket_code,p.package_id,p.title,p.selections_text,p.screenshot_url,p.status,p.created_at,p.published_at,CASE WHEN ta.published_ticket_id IS NULL THEN 0 ELSE 1 END AS assigned FROM published_tickets p LEFT JOIN ticket_access ta ON ta.published_ticket_id=p.id ORDER BY p.created_at DESC LIMIT 200"
       ).all();
       return json(r.results);
     }
