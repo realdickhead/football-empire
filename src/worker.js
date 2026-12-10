@@ -317,7 +317,7 @@ if (p==="/api/admin/login" && method==="POST") {
 
     if(limit && limit.window_start>cutoff && limit.attempts>=5) {
       return json({
-        error:"Too many failed login attempts. Try again in 15 minutes."
+        error:"Too many failed login attempts. Please wait for the 15-minute attempt window to reset."
       },429);
     }
 
