@@ -176,7 +176,8 @@ if (p.startsWith("/api/tickets/") && p.endsWith("/use") && method==="POST") {
     return json({error:"Admin login required to confirm ticket entry."},401);
 
   const ticketId=decodeURIComponent(p.split("/")[3]||"");
-
+if(!ticketId)
+  return json({error:"Enter a valid ticket code."},400);
   const row=await env.DB.prepare(
     "SELECT ticket_id,status,used_at FROM orders WHERE ticket_id=?"
   ).bind(ticketId).first();
