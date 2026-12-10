@@ -706,7 +706,37 @@ async function acceptEntryTicket(){
 }
 
 $("checkEntryTicket").onclick=checkEntryTicket;
-  
+async function createTestOrder(){
+  const packageId=$("testOrderPackage").value;
+  const message=$("testOrderMessage");
+
+  if(!confirm("Create an UNPAID test order? This is not a real customer payment.")) return;
+
+  message.textContent="Creating test order...";
+
+  try{
+    const d=await api("/api/admin/test-order",{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({packageId})
+    });
+
+    message.innerHTML=`
+      <p><b>TEST ORDER CREATED</b></p>
+      <p>Reference: ${esc(d.id)}</p>
+      <p>Package: ${esc(d.packageId.toUpperCase())}</p>
+      <p>Amount: KES ${esc(d.amount)}</p>
+      <p><b>TEST ONLY — NOT PAID</b></p>
+    `;
+
+    await loadAdminOrders();
+
+  }catch(e){
+    message.textContent=e.message;
+  }
+}
+
+$("createTestOrder").onclick=createTestOrder;  
 async function setOrderDecision(id,decision){
   if(!confirm("Are you sure you want to "+decision+" this order?")) return;
 
