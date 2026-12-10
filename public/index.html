@@ -82,20 +82,7 @@
     <div id="entryTicketResult"></div>
 </div>
 
-<div class="tip">
-  <h3>🧪 Create Test Order</h3>
-  <p class="sub">Admin testing only. No real M-Pesa payment is made.</p>
 
-  <label>Choose package</label>
-  <select id="testOrderPackage">
-    <option value="regular">Regular</option>
-    <option value="vip">VIP</option>
-    <option value="vvip">VVIP</option>
-  </select>
-
-  <button class="btn" id="createTestOrder" type="button">Create Test Order</button>
-  <div id="testOrderMessage"></div>
-</div>
 
 <div class="grid2"><div><h3>Payment submissions</h3><div id="orders">Loading…</div></div><div><h3>Package prices (KES)</h3><label>Regular</label><input id="priceRegular" type="number" min="1"><label>VIP</label><input id="priceVip" type="number" min="1"><label>VVIP</label><input id="priceVvip" type="number" min="1"><button class="btn" id="savePrices">Save package prices</button><h3>Settings</h3><label>M-Pesa phone</label><input id="setMpesa"><label>WhatsApp group invite link</label><input id="setGroup" placeholder="Paste your group invite link"><label>WhatsApp support short link</label><input id="setSupport"><button class="btn" id="saveSettings">Save settings</button><h3>Publish betting tips</h3><label>Title</label><input id="tipTitle"><label>Tip details</label><textarea id="tipBody"></textarea><label>Membership tier</label><select id="tipTier"><option value="regular">Regular</option><option value="vip">VIP</option><option value="vvip">VVIP</option></select><p><button class="btn" id="publishTip">Publish tip</button></p>
 <h3>Manage Football Tickets</h3>
@@ -706,135 +693,7 @@ async function acceptEntryTicket(){
 }
 
 $("checkEntryTicket").onclick=checkEntryTicket;
-async function createTestOrder(){
-  const packageId=$("testOrderPackage").value;
-  const message=$("testOrderMessage");
 
-  if(!confirm("Create an UNPAID test order? This is not a real customer payment.")) return;
-
-  message.textContent="Creating test order...";
-
-  try{
-    const d=await api("/api/admin/test-order",{
-      method:"POST",
-      headers:{"content-type":"application/json"},
-      body:JSON.stringify({packageId})
-    });
-
-    message.innerHTML=`
-      <p><b>TEST ORDER CREATED</b></p>
-      <p>Reference: ${esc(d.id)}</p>
-      <p>Package: ${esc(d.packageId.toUpperCase())}</p>
-      <p>Amount: KES ${esc(d.amount)}</p>
-      <p><b>TEST ONLY — NOT PAID</b></p>
-    `;
-
-    await loadAdminOrders();
-
-  }catch(e){
-    message.textContent=e.message;
-  }
-}
-
-$("createTestOrder").onclick=createTestOrder;  
-async function setOrderDecision(id,decision){
-  if(!confirm("Are you sure you want to "+decision+" this order?")) return;
-
-  try{
-    await api("/api/admin/orders/"+encodeURIComponent(id),{
-      method:"POST",
-      headers:{"content-type":"application/json"},
-      body:JSON.stringify({decision})
-    });
-
-    await loadAdminOrders();
-    alert("Order updated successfully.");
-
-  }catch(e){
-    alert(e.message);
-  }
-  }
-  
-  
-
-async function adminLoad(){
-  const [packages,settings]=await Promise.all([
-    api("/api/admin/packages"),
-    api("/api/admin/settings")
-  ]);
-
-  $("priceRegular").value=packages.find(p=>p.id==="regular")?.price||"";
-  $("priceVip").value=packages.find(p=>p.id==="vip")?.price||"";
-  $("priceVvip").value=packages.find(p=>p.id==="vvip")?.price||"";
-
-  $("setMpesa").value=settings.mpesaPhone||"";
-  $("setGroup").value=settings.groupLink||"";
-  $("setSupport").value=settings.supportLink||"";
-
-  await Promise.all([
-    loadAdminOrders(),
-    loadAdminTickets(),
-    loadAdminVerifiedResults()
-  ]);
-}
-
-$("login").onclick=async()=>{
-  try{
-    const password=$("adminPassword").value;
-
-    if(!password){
-      alert("Enter your admin password.");
-      return;
-    }
-
-    await api("/api/admin/login",{
-      method:"POST",
-      headers:{"content-type":"application/json"},
-      body:JSON.stringify({password})
-    });
-
-    $("adminLogin").classList.add("hidden");
-    $("adminArea").classList.remove("hidden");
-
-    await adminLoad();
-
-  }catch(e){
-    alert(e.message);
-  }
-};
-
-$("logout").onclick=async()=>{
-  try{
-    await api("/api/admin/logout",{method:"POST"});
-
-    $("adminArea").classList.add("hidden");
-    $("adminLogin").classList.remove("hidden");
-    $("adminPassword").value="";
-
-  }catch(e){
-    alert(e.message);
-  }
-};
-
-$("savePrices").onclick=async()=>{
-  try{
-    await api("/api/admin/packages",{
-      method:"POST",
-      headers:{"content-type":"application/json"},
-      body:JSON.stringify({
-        regular:Number($("priceRegular").value),
-        vip:Number($("priceVip").value),
-        vvip:Number($("priceVvip").value)
-      })
-    });
-
-    alert("Package prices saved successfully.");
-    await adminLoad();
-    await load();
-
-  }catch(e){
-    alert(e.message);
-  }
 };
   
 $("publishTip").onclick=async()=>{try{await api("/api/admin/tips",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:$("tipTitle").value,body:$("tipBody").value,tier:$("tipTier").value})});$("tipTitle").value="";$("tipBody").value="";alert("Tip published.");adminLoad()}catch(e){alert(e.message)}};
