@@ -366,7 +366,13 @@ if (p==="/api/admin/login" && method==="POST") {
 
   if (p.startsWith("/api/admin/")) {
     if(!await admin(req,env)) return json({error:"Please log in."},401);
+if(p==="/api/admin/orders" && method==="GET") {
+  const r=await env.DB.prepare(
+    "SELECT id,customer_name,phone,package_id,amount,transaction_code,status,ticket_id,created_at FROM orders ORDER BY created_at DESC LIMIT 200"
+  ).all();
 
+  return json(r.results);
+}
     if(p==="/api/admin/packages" && method==="GET") {
       const r=await env.DB.prepare("SELECT id,name,price,description FROM packages ORDER BY price").all();
       return json(r.results);
