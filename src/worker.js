@@ -326,7 +326,53 @@ if (p==="/api/orders/lookup" && method==="POST") {
       }
       return json({ok:true});
     }
+if(p==="/api/admin/test-order" && method==="POST") {
+  const b=await bodyJSON(req);
+  const packageId=String(b.packageId||"");
 
+  if(!["regular","vip","vvip"].includes(packageId))
+    return json({error:"Choose a valid package."},400);
+
+  const pkg=await env.DB.prepare(
+    "SELECT id,price FROM packages WHERE id=?"
+  ).bind(packageId).first();
+
+  if(!pkg)
+    return json({error:"Package not found."},404);
+
+  const ticket=await env.DB.prepare(
+    "SELECT id FROM published_tickets WHERE package_id=? AND status='published' LIMIT 1"
+  ).bind(packageId).first();
+
+  if(!ticket)
+    return json({error:"Publish a ticket for this package before testing."},400);
+
+  const id="FE-TEST-"+rand(5).toUpperCase();
+  const stamp=now();
+
+  await env.DB.prepare(`
+    INSERT INTO orders
+    (id,customer_name,phone,package_id,amount,transaction_code,proof_key,status,created_at,updated_at)
+    VALUES(?,?,?,?,?,NULL,NULL,'pending',?,?)
+  `).bind(
+    id,
+    "TEST ONLY - NOT PAID",
+    "0000000000",
+    packageId,
+    pkg.price,
+    stamp,
+    stamp
+  ).run();
+
+  return json({
+    ok:true,
+    testOnly:true,
+    id,
+    status:"pending",
+    packageId,
+    amount:pkg.price
+  });
+                }
     if(p==="/api/admin/orders" && method==="GET") {
       const rows=await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 300").all();
       return json(rows.results.map(({proof_key,...o})=>o));
