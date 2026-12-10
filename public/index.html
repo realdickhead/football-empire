@@ -329,7 +329,9 @@ $("lookup").onclick=async()=>{
     phone:$("lookupPhone").value.trim()
   })
 });
-    const status=(d.status||"PENDING").toUpperCase();
+    const status=(d.purchasedTicket?.status==="used"
+  ? "USED"
+  : (d.status||"PENDING")).toUpperCase();
 const packageName=({regular:"Regular",vip:"VIP",vvip:"VVIP"})[d.package_id]||d.package_id;
 
     let s=`<div class="ticket-shell">
@@ -358,15 +360,16 @@ const packageName=({regular:"Regular",vip:"VIP",vvip:"VVIP"})[d.package_id]||d.p
           <span class="ticket-state ${status==="REVOKED"||status==="REJECTED"?"revoked":""}">${esc(status)}</span>
         </div>
       </div>
-      <div class="ticket-help">Keep this digital pass safe. Only an APPROVED ticket is valid.</div>
+      <div class="ticket-help">Keep this digital pass safe. Only an AVAILABLE ticket can be used for entry. USED and REVOKED tickets cannot be reused.</div>
     </div>`;
 
-    if(status==="APPROVED" && d.purchasedTicket){
+    if(["APPROVED","USED","REVOKED"].includes(status) && d.purchasedTicket){
       const t=d.purchasedTicket;
       s+=`<div class="tip">
         <h3>Your Purchased Football Ticket</h3>
         <p><b>${esc(t.title)}</b></p>
         <p>Ticket code: <b>${esc(t.ticketCode)}</b></p>
+        <p>Ticket status: <b>${esc(String(t.status||"unknown").toUpperCase())}</b></p>
         <h4>Your selections</h4>
         <pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(t.selections)}</pre>
         ${t.screenshotUrl?`<p><a class="btn" href="${esc(t.screenshotUrl)}" target="_blank" rel="noopener">View Original Ticket Screenshot</a></p>`:""}
@@ -389,7 +392,7 @@ const packageName=({regular:"Regular",vip:"VIP",vvip:"VVIP"})[d.package_id]||d.p
     }
 
     $("lookupResult").innerHTML=s;
-if(status==="APPROVED" && d.ticket_id){
+if(["APPROVED","USED","REVOKED"].includes(status) && d.ticket_id){
   const qrBox=$("ticketQr");
 
   if(qrBox && typeof QRCode!=="undefined"){
