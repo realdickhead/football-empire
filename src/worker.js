@@ -335,6 +335,9 @@ if (p==="/api/orders/lookup" && method==="POST") {
     
     
 if(p.startsWith("/api/admin/orders/") && method==="POST") {
+  if(!await admin(req,env))
+    return json({error:"Admin login required."},401);
+
   const id=decodeURIComponent(p.split("/").pop());
   const {decision}=await bodyJSON(req);
 
