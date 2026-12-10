@@ -209,77 +209,89 @@ if (p.startsWith("/api/tickets/") && p.endsWith("/use") && method==="POST") {
   
 
   
-  if (p==="/api/orders/lookup" && method==="POST") {
-    const form=await bodyJSON(req);
-    const id=String(form.id||"").trim();
-    const phone=String(form.phone||"").trim();
-    if(!id || !phone)
-      return json({error:"Enter your order reference and purchase phone number."},400);
-const ip=req.headers.get("CF-Connecting-IP")||"unknown";
-const ipHash=Array.from(
-  new Uint8Array(
-    await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(ip)
+  
+if (p==="/api/orders/lookup" && method==="POST") {
+  const form=await bodyJSON(req);
+  const id=String(form.id||"").trim();
+  const phone=String(form.phone||"").trim();
+
+  if(!id || !phone)
+    return json({error:"Enter your order reference and purchase phone number."},400);
+
+  const ip=req.headers.get("CF-Connecting-IP")||"unknown";
+
+  const ipHash=Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(ip)
+      )
     )
-  )
-).map(b=>b.toString(16).padStart(2,"0")).join("");
+  ).map(b=>b.toString(16).padStart(2,"0")).join("");
 
-const nowSeconds=Math.floor(Date.now()/1000);
-const cutoff=nowSeconds-900;
+  const nowSeconds=Math.floor(Date.now()/1000);
+  const cutoff=nowSeconds-900;
 
-await env.DB.prepare(`
-  INSERT INTO lookup_rate_limits(ip_hash,window_start,attempts)
-  VALUES(?,?,1)
-  ON CONFLICT(ip_hash) DO UPDATE SET
-    window_start=CASE
-      WHEN lookup_rate_limits.window_start<=? THEN excluded.window_start
-      ELSE lookup_rate_limits.window_start
-    END,
-    attempts=CASE
-      WHEN lookup_rate_limits.window_start<=? THEN 1
-      ELSE lookup_rate_limits.attempts+1
-    END
-`).bind(ipHash,nowSeconds,cutoff,cutoff).run();
+  await env.DB.prepare(`
+    INSERT INTO lookup_rate_limits(ip_hash,window_start,attempts)
+    VALUES(?,?,1)
+    ON CONFLICT(ip_hash) DO UPDATE SET
+      window_start=CASE
+        WHEN lookup_rate_limits.window_start<=? THEN excluded.window_start
+        ELSE lookup_rate_limits.window_start
+      END,
+      attempts=CASE
+        WHEN lookup_rate_limits.window_start<=? THEN 1
+        ELSE lookup_rate_limits.attempts+1
+      END
+  `).bind(ipHash,nowSeconds,cutoff,cutoff).run();
 
-const attempts=await env.DB.prepare(
-  "SELECT attempts FROM lookup_rate_limits WHERE ip_hash=?"
-).bind(ipHash).first();
+  const attempts=await env.DB.prepare(
+    "SELECT attempts FROM lookup_rate_limits WHERE ip_hash=?"
+  ).bind(ipHash).first();
 
-if(attempts && attempts.attempts>5)
-  return json({error:"Too many lookup attempts. Please try again after 15 minutes."},429);
-    
+  if(attempts && attempts.attempts>5)
+    return json({error:"Too many lookup attempts. Please try again after 15 minutes."},429);
 
-    const o=await env.DB.prepare(
-      "SELECT id,customer_name,phone,package_id,amount,status,ticket_id,created_at FROM orders WHERE id=?"
+  const o=await env.DB.prepare(
+    "SELECT id,customer_name,phone,package_id,amount,status,ticket_id,used_at,created_at FROM orders WHERE id=?"
+  ).bind(id).first();
+
+  if(!o || String(o.phone||"").trim()!==phone)
+    return json({error:"Order not found or phone number does not match."},404);
+
+  delete o.phone;
+
+  if(o.status==="approved" || o.status==="revoked") {
+    const access=await env.DB.prepare(
+      "SELECT t.id,t.ticket_code,t.title,t.selections_text,t.screenshot_url,t.package_id FROM ticket_access a JOIN published_tickets t ON t.id=a.published_ticket_id WHERE a.order_id=?"
     ).bind(id).first();
 
-    if(!o || String(o.phone||"").trim()!==phone)
-      return json({error:"Order not found or phone number does not match."},404);
-
-    delete o.phone;
-
-    if(o.status==="approved") {
-      const access=await env.DB.prepare(
-        "SELECT t.id,t.ticket_code,t.title,t.selections_text,t.screenshot_url,t.package_id FROM ticket_access a JOIN published_tickets t ON t.id=a.published_ticket_id WHERE a.order_id=?"
-      ).bind(id).first();
-
-      if(access && access.package_id===o.package_id) {
-        o.purchasedTicket={
-          ticketCode:access.ticket_code,
-          title:access.title,
-          selections:access.selections_text,
-          screenshotUrl:access.screenshot_url
-        };
-      } else {
-        o.purchasedTicket=null;
-      }
-
-      o.groupLink=await setting(env,"whatsapp_group_link");
+    if(access && access.package_id===o.package_id) {
+      o.purchasedTicket={
+        ticketCode:access.ticket_code,
+        ticketId:o.ticket_id,
+        title:access.title,
+        selections:access.selections_text,
+        screenshotUrl:access.screenshot_url,
+        status:o.status==="revoked"
+          ? "revoked"
+          : o.used_at
+            ? "used"
+            : "available",
+        usedAt:o.used_at||null
+      };
+    } else {
+      o.purchasedTicket=null;
     }
 
-    return json(o);
+    if(o.status==="approved")
+      o.groupLink=await setting(env,"whatsapp_group_link");
   }
+
+  return json(o);
+    }
+    
           
 
   if (p==="/api/admin/login" && method==="POST") {
