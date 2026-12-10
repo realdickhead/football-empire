@@ -693,7 +693,25 @@ async function acceptEntryTicket(){
 }
 
 $("checkEntryTicket").onclick=checkEntryTicket;
+$("login").onclick=async()=>{
+  try{
+    await api("/api/admin/login",{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({
+        password:$("adminPassword").value
+      })
+    });
 
+    $("adminLogin").classList.add("hidden");
+    $("adminArea").classList.remove("hidden");
+
+    adminLoad();
+
+  }catch(e){
+    alert(e.message);
+  }
+};
 
   
 $("publishTip").onclick=async()=>{try{await api("/api/admin/tips",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:$("tipTitle").value,body:$("tipBody").value,tier:$("tipTier").value})});$("tipTitle").value="";$("tipBody").value="";alert("Tip published.");adminLoad()}catch(e){alert(e.message)}};
