@@ -706,7 +706,9 @@ $("login").onclick=async()=>{
     $("adminLogin").classList.add("hidden");
     $("adminArea").classList.remove("hidden");
 
-    adminLoad();
+    loadAdminOrders();
+loadAdminTickets();
+loadAdminVerifiedResults();
 
   }catch(e){
     alert(e.message);
