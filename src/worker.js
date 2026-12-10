@@ -142,13 +142,71 @@ if (p==="/api/orders" && method==="POST") {
       
   
 
-  if (p.startsWith("/api/tickets/") && method==="GET") {
-    const ticketId=decodeURIComponent(p.split("/").pop());
-    const row=await env.DB.prepare("SELECT ticket_id,package_id,status FROM orders WHERE ticket_id=?").bind(ticketId).first();
-    if(!row) return json({error:"Football Empire ticket not found."},404);
-    const names={regular:"Regular",vip:"VIP",vvip:"VVIP"};
-    return json({valid:row.status==="approved",ticketId:row.ticket_id,packageId:row.package_id,packageName:names[row.package_id]||row.package_id,status:row.status});
+  
+if (p.startsWith("/api/tickets/") && method==="GET") {
+  const ticketId=decodeURIComponent(p.split("/").pop());
+
+  const row=await env.DB.prepare(
+    "SELECT ticket_id,package_id,status,used_at FROM orders WHERE ticket_id=?"
+  ).bind(ticketId).first();
+
+  if(!row)
+    return json({error:"Football Empire ticket not found."},404);
+
+  const names={regular:"Regular",vip:"VIP",vvip:"VVIP"};
+
+  let ticketStatus=row.status;
+
+  if(row.status==="approved") {
+    ticketStatus=row.used_at?"used":"available";
   }
+
+  return json({
+    valid:row.status==="approved" && !row.used_at,
+    ticketId:row.ticket_id,
+    packageId:row.package_id,
+    packageName:names[row.package_id]||row.package_id,
+    status:ticketStatus,
+    usedAt:row.used_at||null
+  });
+      }
+      
+if (p.startsWith("/api/tickets/") && p.endsWith("/use") && method==="POST") {
+  if(!await admin(req,env))
+    return json({error:"Admin login required to confirm ticket entry."},401);
+
+  const ticketId=decodeURIComponent(p.split("/")[3]||"");
+
+  const row=await env.DB.prepare(
+    "SELECT ticket_id,status,used_at FROM orders WHERE ticket_id=?"
+  ).bind(ticketId).first();
+
+  if(!row)
+    return json({error:"Football Empire ticket not found."},404);
+
+  if(row.status!=="approved")
+    return json({error:"This ticket is not valid for entry."},400);
+
+  if(row.used_at)
+    return json({error:"This ticket has already been used."},409);
+
+  const stamp=now();
+
+  const result=await env.DB.prepare(
+    "UPDATE orders SET used_at=?,updated_at=? WHERE ticket_id=? AND status='approved' AND used_at IS NULL"
+  ).bind(stamp,stamp,ticketId).run();
+
+  if(!result.meta.changes)
+    return json({error:"This ticket has already been used or is no longer valid."},409);
+
+  return json({
+    ok:true,
+    status:"used",
+    ticketId,
+    usedAt:stamp
+  });
+}
+  
 
   
   if (p==="/api/orders/lookup" && method==="POST") {
