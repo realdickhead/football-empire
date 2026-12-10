@@ -70,7 +70,17 @@
 <div id="lookupResult"></div></section>
 <section id="ticketVerify" class="panel hidden"><h2>Membership ticket verification</h2><div id="ticketVerifyResult"></div></section>
 
-<section id="admin" class="panel"><h2>Administrator</h2><p class="sub">Private management area. Only the site administrator can access customer submissions and payment records.</p><div id="adminLogin"><label>Admin password</label><input id="adminPassword" type="password"><p><button class="btn" id="login">Log in</button></p></div><div id="adminArea" class="hidden"><button class="btn" id="logout">Log out</button><div class="grid2"><div><h3>Payment submissions</h3><div id="orders">Loading…</div></div><div><h3>Package prices (KES)</h3><label>Regular</label><input id="priceRegular" type="number" min="1"><label>VIP</label><input id="priceVip" type="number" min="1"><label>VVIP</label><input id="priceVvip" type="number" min="1"><button class="btn" id="savePrices">Save package prices</button><h3>Settings</h3><label>M-Pesa phone</label><input id="setMpesa"><label>WhatsApp group invite link</label><input id="setGroup" placeholder="Paste your group invite link"><label>WhatsApp support short link</label><input id="setSupport"><button class="btn" id="saveSettings">Save settings</button><h3>Publish betting tips</h3><label>Title</label><input id="tipTitle"><label>Tip details</label><textarea id="tipBody"></textarea><label>Membership tier</label><select id="tipTier"><option value="regular">Regular</option><option value="vip">VIP</option><option value="vvip">VVIP</option></select><p><button class="btn" id="publishTip">Publish tip</button></p>
+<section id="admin" class="panel"><h2>Administrator</h2><p class="sub">Private management area. Only the site administrator can access customer submissions and payment records.</p><div id="adminLogin"><label>Admin password</label><input id="adminPassword" type="password"><p><button class="btn" id="login">Log in</button></p></div><div id="adminArea" class="hidden"><button class="btn" id="logout">Log out</button><div class="tip">
+  <h3>🎟️ Ticket Entrance Verification</h3>
+  <p class="sub">Check a ticket before allowing entry.</p>
+
+  <label>Ticket code</label>
+  <input id="entryTicketCode" placeholder="Enter ticket code">
+
+  <button class="btn" id="checkEntryTicket">Check Ticket</button>
+
+  <div id="entryTicketResult"></div>
+</div><div class="grid2"><div><h3>Payment submissions</h3><div id="orders">Loading…</div></div><div><h3>Package prices (KES)</h3><label>Regular</label><input id="priceRegular" type="number" min="1"><label>VIP</label><input id="priceVip" type="number" min="1"><label>VVIP</label><input id="priceVvip" type="number" min="1"><button class="btn" id="savePrices">Save package prices</button><h3>Settings</h3><label>M-Pesa phone</label><input id="setMpesa"><label>WhatsApp group invite link</label><input id="setGroup" placeholder="Paste your group invite link"><label>WhatsApp support short link</label><input id="setSupport"><button class="btn" id="saveSettings">Save settings</button><h3>Publish betting tips</h3><label>Title</label><input id="tipTitle"><label>Tip details</label><textarea id="tipBody"></textarea><label>Membership tier</label><select id="tipTier"><option value="regular">Regular</option><option value="vip">VIP</option><option value="vvip">VVIP</option></select><p><button class="btn" id="publishTip">Publish tip</button></p>
 <h3>Manage Football Tickets</h3>
 <p class="sub">Create separate Regular, VIP and VVIP tickets.</p>
 
@@ -611,6 +621,72 @@ async function loadAdminOrders(){
 
 
 
+let checkedEntryTicket = "";
+
+async function checkEntryTicket(){
+  const code=$("entryTicketCode").value.trim();
+  const result=$("entryTicketResult");
+
+  checkedEntryTicket="";
+
+  if(!code){
+    result.innerHTML="<p>Enter a ticket code first.</p>";
+    return;
+  }
+
+  try{
+    const d=await api("/api/tickets/"+encodeURIComponent(code));
+
+    if(d.status==="available" && d.valid){
+      checkedEntryTicket=d.ticketId;
+
+      result.innerHTML=`
+        <p><b>VALID TICKET</b></p>
+        <p>Ticket: ${esc(d.ticketId)}</p>
+        <p>Package: ${esc(d.packageName)}</p>
+        <p>Status: AVAILABLE</p>
+        <button class="btn" onclick="acceptEntryTicket()">Accept Entry</button>
+      `;
+    }else{
+      result.innerHTML=`
+        <p><b>ENTRY NOT ALLOWED</b></p>
+        <p>Ticket: ${esc(d.ticketId)}</p>
+        <p>Status: ${esc(String(d.status).toUpperCase())}</p>
+      `;
+    }
+
+  }catch(e){
+    result.innerHTML="<p>"+esc(e.message)+"</p>";
+  }
+}
+
+async function acceptEntryTicket(){
+  if(!checkedEntryTicket) return;
+
+  if(!confirm("Confirm that this customer is entering now?")) return;
+
+  try{
+    const d=await api(
+      "/api/tickets/"+encodeURIComponent(checkedEntryTicket)+"/use",
+      {method:"POST"}
+    );
+
+    $("entryTicketResult").innerHTML=`
+      <p><b>TICKET USED SUCCESSFULLY</b></p>
+      <p>Ticket: ${esc(d.ticketId)}</p>
+      <p>Entry has been confirmed.</p>
+    `;
+
+    checkedEntryTicket="";
+
+  }catch(e){
+    checkedEntryTicket="";
+    $("entryTicketResult").innerHTML="<p>"+esc(e.message)+"</p>";
+  }
+}
+
+$("checkEntryTicket").onclick=checkEntryTicket;
+  
 async function setOrderDecision(id,decision){
   if(!confirm("Are you sure you want to "+decision+" this order?")) return;
 
