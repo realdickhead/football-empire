@@ -295,13 +295,68 @@ if (p==="/api/orders/lookup" && method==="POST") {
     
           
 
-  if (p==="/api/admin/login" && method==="POST") {
+  
+if (p==="/api/admin/login" && method==="POST") {
     const {password}=await bodyJSON(req);
-    if(!env.ADMIN_PASSWORD || password!==env.ADMIN_PASSWORD) return json({error:"Incorrect password."},401);
+
+    const ip=req.headers.get("CF-Connecting-IP")||"unknown";
+    const hashBuffer=await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(ip)
+    );
+    const ipHash=Array.from(new Uint8Array(hashBuffer))
+      .map(b=>b.toString(16).padStart(2,"0"))
+      .join("");
+
+    const nowSeconds=Math.floor(Date.now()/1000);
+    const cutoff=nowSeconds-900;
+
+    const limit=await env.DB.prepare(
+      "SELECT window_start,attempts FROM admin_login_limits WHERE ip_hash=?"
+    ).bind(ipHash).first();
+
+    if(limit && limit.window_start>cutoff && limit.attempts>=5) {
+      return json({
+        error:"Too many failed login attempts. Try again in 15 minutes."
+      },429);
+    }
+
+    if(!env.ADMIN_PASSWORD || password!==env.ADMIN_PASSWORD) {
+      await env.DB.prepare(`
+        INSERT INTO admin_login_limits(ip_hash,window_start,attempts)
+        VALUES(?,?,1)
+        ON CONFLICT(ip_hash) DO UPDATE SET
+          window_start=CASE
+            WHEN admin_login_limits.window_start<=? THEN excluded.window_start
+            ELSE admin_login_limits.window_start
+          END,
+          attempts=CASE
+            WHEN admin_login_limits.window_start<=? THEN 1
+            ELSE admin_login_limits.attempts+1
+          END
+      `).bind(ipHash,nowSeconds,cutoff,cutoff).run();
+
+      return json({error:"Incorrect password."},401);
+    }
+
+    await env.DB.prepare(
+      "DELETE FROM admin_login_limits WHERE ip_hash=?"
+    ).bind(ipHash).run();
+
     const token=rand(24), expiry=Date.now()+7*24*60*60*1000;
-    await env.DB.prepare("INSERT INTO sessions(token,expires_at) VALUES(?,?)").bind(token,expiry).run();
-    return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json","set-cookie":`fe_session=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800`}});
-  }
+
+    await env.DB.prepare(
+      "INSERT INTO sessions(token,expires_at) VALUES(?,?)"
+    ).bind(token,expiry).run();
+
+    return new Response(JSON.stringify({ok:true}),{
+      headers:{
+        "content-type":"application/json",
+        "set-cookie":`fe_session=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800`
+      }
+    });
+}
+  
 
   if (p==="/api/admin/logout" && method==="POST") {
     const token=(req.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("fe_session="))?.slice(11);
