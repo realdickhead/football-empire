@@ -62,7 +62,14 @@
   <div id="publicTickets">Loading tickets…</div>
   </section>
 <section id="payment" class="panel hidden"><h2>Complete your payment</h2><p class="sub">Your selected package: <b id="chosen"></b></p><div class="status"><div>Pay via M-Pesa to:</div><h2 id="mpesa" style="margin:7px 0"></h2><b id="amount"></b><button class="btn" id="copy" type="button">Copy number</button></div>
-<form id="orderForm"><input type="hidden" id="packageId"><div class="grid2"><div><label>Your full name</label><input id="name" required maxlength="80"></div><div><label>Phone number</label><input id="phone" required placeholder="07XXXXXXXX or 254..." maxlength="20"></div></div><label>M-Pesa transaction code (required)</label>
+<form id="orderForm"><input type="hidden" id="packageId"><div class="grid2"><div><label>Your full name</label><input id="name" required maxlength="80"></div><div><label>Phone number</label><input
+  id="phone"
+  type="tel"
+  required
+  maxlength="13"
+  pattern="(?:0[17][0-9]{8}|254[17][0-9]{8}|\+254[17][0-9]{8})"
+  title="Enter a valid Kenyan mobile number, e.g. 0712345678 or +254712345678"
+  placeholder="0712345678 or +254712345678"></div></div><label>M-Pesa transaction code (required)</label>
 <input
   id="code"
   required
