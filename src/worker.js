@@ -97,7 +97,8 @@ if (p==="/api/orders" && method==="POST") {
 
     if(!name||name.length>80||!phone||phone.length>20)
       return json({error:"Enter your name and phone number."},400);
-
+if(!/^(?:0[17]\d{8}|254[17]\d{8}|\+254[17]\d{8})$/.test(phone))
+  return json({error:"Enter a valid Kenyan mobile number, e.g. 0712345678 or 254712345678."},400);
     if(!["regular","vip","vvip"].includes(packageId))
       return json({error:"Choose a valid package."},400);
 
