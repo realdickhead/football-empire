@@ -804,4 +804,24 @@ $("login").onclick=async()=>{
   
 $("publishTip").onclick=async()=>{try{await api("/api/admin/tips",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:$("tipTitle").value,body:$("tipBody").value,tier:$("tipTier").value})});$("tipTitle").value="";$("tipBody").value="";alert("Tip published.");adminLoad()}catch(e){alert(e.message)}};
 $("year").textContent=new Date().getFullYear();load().catch(e=>$("packages").textContent=e.message);
-</script></body></html>
+
+</script>
+
+<section id="policies" class="tip">
+  <h2>Football Empire Policies</h2>
+
+  <h3>Terms and Conditions</h3>
+  <p>By using Football Empire, you agree to provide accurate information when purchasing tickets and submitting payments. All orders are subject to payment verification and approval. Customers must follow the instructions provided when purchasing and using tickets.</p>
+
+  <h3>Privacy Policy</h3>
+  <p>Football Empire collects customer information such as names, phone numbers and payment references to process orders, verify payments and deliver tickets. Customer information will not be publicly displayed or shared unnecessarily.</p>
+
+  <h3>Refund Policy</h3>
+  <p>Payments are subject to manual verification. If a payment is rejected or an order cannot be fulfilled, contact Football Empire support for assistance. Duplicate payments and genuine payment errors will be reviewed individually. Approved refunds will be handled through the agreed payment method.</p>
+
+  <h3>Betting Disclaimer</h3>
+  <p><strong>18+ ONLY | BET RESPONSIBLY.</strong></p>
+</section>
+
+</body>
+</html>
