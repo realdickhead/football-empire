@@ -661,6 +661,15 @@ async function setOrderDecision(id,decision){
 }
 
 async function checkEntryTicket(){
+  const code=$("entryTicketCode").value.trim();
+  const result=$("entryTicketResult");
+
+  checkedEntryTicket="";
+
+  if(!code){
+    result.innerHTML="<p>Enter a ticket code first.</p>";
+    return;
+  }
 
   try{
     const d=await api("/api/tickets/"+encodeURIComponent(code));
@@ -686,7 +695,7 @@ async function checkEntryTicket(){
   }catch(e){
     result.innerHTML="<p>"+esc(e.message)+"</p>";
   }
-}
+  }
 
 async function acceptEntryTicket(){
   if(!checkedEntryTicket) return;
