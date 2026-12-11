@@ -125,9 +125,16 @@ if(!/^(?:0[17]\d{8}|254[17]\d{8}|\+254[17]\d{8})$/.test(phone))
     const id="FE-"+rand(5).toUpperCase();
     const stamp=now();
 
-    await env.DB.prepare(
-      "INSERT INTO orders(id,customer_name,phone,package_id,amount,transaction_code,proof_key,status,created_at,updated_at) VALUES(?,?,?,?,?,?,NULL,'pending',?,?)"
-    ).bind(id,name,phone,packageId,pkg.price,code,stamp,stamp).run();
+    try{
+  await env.DB.prepare(
+    "INSERT INTO orders(id,customer_name,phone,package_id,amount,transaction_code,proof_key,status,created_at,updated_at) VALUES(?,?,?,?,?,?,NULL,'pending',?,?)"
+  ).bind(id,name,phone,packageId,pkg.price,code,stamp,stamp).run();
+}catch(e){
+  if(String(e.message||e).toLowerCase().includes("unique"))
+    return json({error:"This M-Pesa transaction code has already been submitted."},400);
+
+  throw e;
+         }
 
     return json({
       id,
