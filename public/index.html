@@ -630,16 +630,37 @@ async function loadAdminOrders(){
 
 let checkedEntryTicket = "";
 
-async function checkEntryTicket(){
-  const code=$("entryTicketCode").value.trim();
-  const result=$("entryTicketResult");
+async function setOrderDecision(id,decision){
+  const action=decision==="approve"?"approve":
+    decision==="reject"?"reject":"revoke";
 
-  checkedEntryTicket="";
-
-  if(!code){
-    result.innerHTML="<p>Enter a ticket code first.</p>";
+  if(!confirm("Are you sure you want to "+action+" this order?"))
     return;
+
+  try{
+    const d=await api(
+      "/api/admin/orders/"+encodeURIComponent(id),
+      {
+        method:"POST",
+        headers:{"content-type":"application/json"},
+        body:JSON.stringify({decision})
+      }
+    );
+
+    if(decision==="approve"){
+      alert("Order approved successfully. Ticket ID: "+d.ticket);
+    }else{
+      alert("Order "+action+" successful.");
+    }
+
+    await loadAdminOrders();
+
+  }catch(e){
+    alert(e.message);
   }
+}
+
+async function checkEntryTicket(){
 
   try{
     const d=await api("/api/tickets/"+encodeURIComponent(code));
@@ -707,8 +728,8 @@ $("login").onclick=async()=>{
     $("adminArea").classList.remove("hidden");
 
     loadAdminOrders();
-loadAdminTickets();
-loadAdminVerifiedResults();
+    loadAdminTickets();
+    loadAdminVerifiedResults();
 
   }catch(e){
     alert(e.message);
