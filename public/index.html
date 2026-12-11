@@ -636,7 +636,17 @@ async function loadAdminOrders(){
     $("orders").textContent=e.message;
   }
   }
-  
+async function loadAdminSettings(){
+  try{
+    const d=await api("/api/admin/settings");
+
+    $("setMpesa").value=d.mpesaPhone||"";
+    $("setGroup").value=d.groupLink||"";
+    $("setSupport").value=d.supportLink||"";
+  }catch(e){
+    alert("Could not load saved settings: "+e.message);
+  }
+  }  
   
 
 
@@ -750,6 +760,7 @@ $("login").onclick=async()=>{
     $("adminArea").classList.remove("hidden");
 
     loadAdminOrders();
+    loadAdminSettings();
     loadAdminTickets();
     loadAdminVerifiedResults();
 
