@@ -62,7 +62,13 @@
   <div id="publicTickets">Loading tickets…</div>
   </section>
 <section id="payment" class="panel hidden"><h2>Complete your payment</h2><p class="sub">Your selected package: <b id="chosen"></b></p><div class="status"><div>Pay via M-Pesa to:</div><h2 id="mpesa" style="margin:7px 0"></h2><b id="amount"></b><button class="btn" id="copy" type="button">Copy number</button></div>
-<form id="orderForm"><input type="hidden" id="packageId"><div class="grid2"><div><label>Your full name</label><input id="name" required maxlength="80"></div><div><label>Phone number</label><input id="phone" required placeholder="07XXXXXXXX or 254..." maxlength="20"></div></div><label>M-Pesa transaction code (if available)</label><input id="code" maxlength="30" placeholder="e.g. QWE123ABC"><small>After submitting your order, use the WhatsApp button to send your M-Pesa screenshot. Attach the screenshot in WhatsApp before sending. Your membership is activated only after we verify the payment.</small><p><button class="btn" type="submit">Create payment order</button></p></form><div id="orderResult" class="status hidden"></div></section>
+<form id="orderForm"><input type="hidden" id="packageId"><div class="grid2"><div><label>Your full name</label><input id="name" required maxlength="80"></div><div><label>Phone number</label><input id="phone" required placeholder="07XXXXXXXX or 254..." maxlength="20"></div></div><label>M-Pesa transaction code (required)</label>
+<input
+  id="code"
+  required
+  maxlength="30"
+  autocomplete="off"
+  placeholder="Enter your M-Pesa transaction code"><small>After submitting your order, use the WhatsApp button to send your M-Pesa screenshot. Attach the screenshot in WhatsApp before sending. Your membership is activated only after we verify the payment.</small><p><button class="btn" type="submit">Create payment order</button></p></form><div id="orderResult" class="status hidden"></div></section>
 <section id="status" class="panel"><h2>Check your order</h2><p class="sub">Enter the order reference you received after submitting payment.</p><div class="grid2"><input id="lookupId" placeholder="FE-XXXXXXXXXX">
 <input id="lookupPhone" type="tel" placeholder="Phone number used during purchase">
 <button class="btn" id="lookup">Check status</button>
