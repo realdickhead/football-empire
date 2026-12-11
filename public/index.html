@@ -647,7 +647,38 @@ async function loadAdminSettings(){
     alert("Could not load saved settings: "+e.message);
   }
   }  
-  
+  async function loadAdminPrices(){
+  try{
+    const packages=await api("/api/admin/packages");
+
+    for(const p of packages){
+      if(p.id==="regular") $("priceRegular").value=p.price;
+      if(p.id==="vip") $("priceVip").value=p.price;
+      if(p.id==="vvip") $("priceVvip").value=p.price;
+    }
+  }catch(e){
+    alert("Could not load package prices: "+e.message);
+  }
+}
+
+$("savePrices").onclick=async()=>{
+  try{
+    await api("/api/admin/packages",{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({
+        regular:$("priceRegular").value,
+        vip:$("priceVip").value,
+        vvip:$("priceVvip").value
+      })
+    });
+
+    alert("Package prices saved successfully.");
+    await load();
+  }catch(e){
+    alert(e.message);
+  }
+};
 
 
 
@@ -761,6 +792,7 @@ $("login").onclick=async()=>{
 
     loadAdminOrders();
     loadAdminSettings();
+    loadAdminPrices();
     loadAdminTickets();
     loadAdminVerifiedResults();
 
