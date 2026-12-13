@@ -37,7 +37,23 @@
 <section id="status" class="panel"><h2>Check your order</h2><p class="sub">Enter the order reference you received after submitting payment.</p><div class="grid2"><input id="lookupId" placeholder="FE-XXXXXXXXXX"><input id="lookupPhone" type="tel" placeholder="Phone number used for payment"><button class="btn" id="lookup">Check status</button></div><div id="lookupResult"></div></section>
 <section id="ticketVerify" class="panel hidden"><h2>Membership ticket verification</h2><div id="ticketVerifyResult"></div></section>
 <section id="tips" class="panel"><h2>Latest football tips</h2><p class="sub">Preview of publicly available updates. Premium tips are shared with eligible members.</p><div id="tipsList">Loading…</div></section>
-<section id="admin" class="panel"><h2>Administrator</h2><p class="sub">Private management area. Only the site administrator can access customer submissions and payment records.</p><div id="adminLogin"><label>Admin password</label><input id="adminPassword" type="password"><p><button class="btn" id="login">Log in</button></p></div><div id="adminArea" class="hidden"><button class="btn" id="logout">Log out</button><div class="grid2"><div><h3>Payment submissions</h3><div id="orders">Loading…</div></div><div><h3>Package prices (KES)</h3><label>Regular</label><input id="priceRegular" type="number" min="1"><label>VIP</label><input id="priceVip" type="number" min="1"><label>VVIP</label><input id="priceVvip" type="number" min="1"><button class="btn" id="savePrices">Save package prices</button><h3>Settings</h3><label>M-Pesa phone</label><input id="setMpesa"><label>WhatsApp group invite link</label><input id="setGroup" placeholder="Paste your group invite link"><label>WhatsApp support short link</label><input id="setSupport"><button class="btn" id="saveSettings">Save settings</button><h3>Publish betting tips</h3><label>Title</label><input id="tipTitle"><label>Tip details</label><textarea id="tipBody"></textarea><label>Membership tier</label><select id="tipTier"><option value="regular">Regular</option><option value="vip">VIP</option><option value="vvip">VVIP</option></select><p><button class="btn" id="publishTip">Publish tip</button></p></div></div></div><p class="adminlink">Admin access is protected by a password configured during deployment.</p></section>
+<section id="admin" class="panel"><h2>Administrator</h2><p class="sub">Private management area. Only the site administrator can access customer submissions and payment records.</p><div id="adminLogin"><label>Admin password</label><input id="adminPassword" type="password"><p><button class="btn" id="login">Log in</button></p></div><div id="adminArea" class="hidden"><button class="btn" id="logout">Log out</button><div class="grid2"><div><h3>Payment submissions</h3><div id="orders">Loading…</div></div><div><h3>Package prices (KES)</h3><label>Regular</label><input id="priceRegular" type="number" min="1"><label>VIP</label><input id="priceVip" type="number" min="1"><label>VVIP</label><input id="priceVvip" type="number" min="1"><button class="btn" id="savePrices">Save package prices</button><h3>Settings</h3><label>M-Pesa phone</label><input id="setMpesa"><label>WhatsApp group invite link</label><input id="setGroup" placeholder="Paste your group invite link"><label>WhatsApp support short link</label><input id="setSupport"><button class="btn" id="saveSettings">Save settings</button><h3>Manage Football Tickets</h3>
+<label>Ticket title</label>
+<input id="ticketTitle" placeholder="e.g. Weekend VIP Accumulator">
+<label>Membership tier</label>
+<select id="ticketTier">
+<option value="regular">Regular</option>
+<option value="vip">VIP</option>
+<option value="vvip">VVIP</option>
+</select>
+<label>Match and prediction details (include odds and combined odds)</label>
+<textarea id="ticketSelections" rows="8" placeholder="Match 1: Team A vs Team B&#10;Prediction: Team A Win&#10;Odds: 1.80&#10;&#10;Combined odds: 1.80"></textarea>
+<label>Screenshot link (optional HTTPS link)</label>
+<input id="ticketScreenshot" placeholder="https://...">
+<p>
+<button class="btn" id="saveTicket">Save ticket draft</button>
+</p>
+<div id="ticketManager">Loading tickets…</div><h3>Publish betting tips</h3><label>Title</label><input id="tipTitle"><label>Tip details</label><textarea id="tipBody"></textarea><label>Membership tier</label><select id="tipTier"><option value="regular">Regular</option><option value="vip">VIP</option><option value="vvip">VVIP</option></select><p><button class="btn" id="publishTip">Publish tip</button></p></div></div></div><p class="adminlink">Admin access is protected by a password configured during deployment.</p></section>
 <p class="muted"><strong>18+ ONLY | BET RESPONSIBLY.</strong></p>
 </main><footer>© <span id="year"></span> Football Empire. All rights reserved. | Football updates and betting tips.</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -63,10 +79,89 @@ if(ticketFromUrl){renderTicketVerification(ticketFromUrl).catch(e=>{$("ticketVer
 
 $("login").onclick=async()=>{try{await api("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:$("adminPassword").value})});$("adminLogin").classList.add("hidden");$("adminArea").classList.remove("hidden");adminLoad()}catch(e){alert(e.message)}};
 $("logout").onclick=async()=>{await api("/api/admin/logout",{method:"POST"});$("adminArea").classList.add("hidden");$("adminLogin").classList.remove("hidden")};
-async function adminLoad(){let [orders,settings,packages]=await Promise.all([api("/api/admin/orders"),api("/api/admin/settings"),api("/api/admin/packages")]);for(const p of packages)$("price"+p.id[0].toUpperCase()+p.id.slice(1)).value=p.price;$("setMpesa").value=settings.mpesaPhone;$("setGroup").value=settings.groupLink;$("setSupport").value=settings.supportLink;$("orders").innerHTML=orders.map(o=>`<div class="tip"><b>${esc(o.customer_name)} — ${esc(o.package_id.toUpperCase())}</b><p class="muted">${esc(o.id)} | ${esc(o.phone)} | KES ${o.amount} | ${esc(o.status)}</p><p class="muted">M-Pesa transaction code: ${esc(o.transaction_code||"Not provided; check WhatsApp for the customer's screenshot")}</p>${o.status==="pending"?`<button class="btn" onclick="decide('${o.id}','approve')">Approve</button> <button class="btn" style="background:#a83232" onclick="decide('${o.id}','reject')">Reject</button>`:""}${o.status==="approved"?`<button class="btn" style="background:#a83232" onclick="decide('${o.id}','revoke')">Revoke access</button>`:""}${o.ticket_id?`<p>Ticket: <b>${esc(o.ticket_id)}</b></p>`:""}</div>`).join("")||"No orders yet."}
+async function adminLoad(){let [orders,settings,packages]=await Promise.all([api("/api/admin/orders"),api("/api/admin/settings"),api("/api/admin/packages")]);for(const p of packages)$("price"+p.id[0].toUpperCase()+p.id.slice(1)).value=p.price;$("setMpesa").value=settings.mpesaPhone;$("setGroup").value=settings.groupLink;$("setSupport").value=settings.supportLink;$("orders").innerHTML=orders.map(o=>`<div class="tip"><b>${esc(o.customer_name)} — ${esc(o.package_id.toUpperCase())}</b><p class="muted">${esc(o.id)} | ${esc(o.phone)} | KES ${o.amount} | ${esc(o.status)}</p><p class="muted">M-Pesa transaction code: ${esc(o.transaction_code||"Not provided; check WhatsApp for the customer's screenshot")}</p>${o.status==="pending"?`<button class="btn" onclick="decide('${o.id}','approve')">Approve</button> <button class="btn" style="background:#a83232" onclick="decide('${o.id}','reject')">Reject</button>`:""}${o.status==="approved"?`<button class="btn" style="background:#a83232" onclick="decide('${o.id}','revoke')">Revoke access</button>`:""}${o.ticket_id?`<p>Ticket: <b>${esc(o.ticket_id)}</b></p>`:""}</div>`).join("")||"No orders yet.";await loadTickets()}
 async function decide(id,decision){if(!confirm(`Confirm ${decision} for ${id}? Only approve after independently verifying the M-Pesa payment.`))return;await api("/api/admin/orders/"+encodeURIComponent(id),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({decision})});adminLoad()}
 $("savePrices").onclick=async()=>{try{await api("/api/admin/packages",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({regular:$("priceRegular").value,vip:$("priceVip").value,vvip:$("priceVvip").value})});alert("Package prices updated.");load()}catch(e){alert(e.message)}};
 $("saveSettings").onclick=async()=>{try{await api("/api/admin/settings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({mpesaPhone:$("setMpesa").value,groupLink:$("setGroup").value,supportLink:$("setSupport").value})});alert("Settings saved.")}catch(e){alert(e.message)}};
 $("publishTip").onclick=async()=>{try{await api("/api/admin/tips",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:$("tipTitle").value,body:$("tipBody").value,tier:$("tipTier").value})});$("tipTitle").value="";$("tipBody").value="";alert("Tip published.");adminLoad()}catch(e){alert(e.message)}};
-$("year").textContent=new Date().getFullYear();load().catch(e=>$("packages").textContent=e.message);
+let editingTicketId = "";
+let ticketRows = [];
+
+async function loadTickets() {
+  try {
+    ticketRows = await api("/api/admin/tickets");
+    $("ticketManager").innerHTML = ticketRows.map(t => `
+      <div class="tip">
+        <b>${esc(t.title)}</b>
+        <p class="muted">${esc(t.ticket_code)} | ${esc(t.package_id.toUpperCase())} | ${esc(t.status.toUpperCase())}</p>
+        <p style="white-space:pre-wrap">${esc(t.selections_text)}</p>
+        ${t.assigned ? '<p class="muted">Assigned to a customer — editing locked.</p>' : ""}
+        ${t.status === "draft" && !t.assigned ? `<button class="btn" onclick="editTicket('${esc(t.id)}')">Edit draft</button>` : ""}
+        ${t.status === "draft" ? `<button class="btn" onclick="changeTicketStatus('${esc(t.id)}','published')">Publish</button>` : ""}
+        ${t.status === "published" ? `<button class="btn" style="background:#a83232" onclick="changeTicketStatus('${esc(t.id)}','archived')">Archive</button>` : ""}
+        ${t.status === "archived" ? `<button class="btn" onclick="changeTicketStatus('${esc(t.id)}','draft')">Restore to draft</button>` : ""}
+      </div>
+    `).join("") || "No tickets created yet.";
+  } catch (e) {
+    $("ticketManager").textContent = e.message;
+  }
+}
+
+function editTicket(id) {
+  const t = ticketRows.find(x => x.id === id);
+  if (!t || t.assigned || t.status !== "draft") return;
+  editingTicketId = id;
+  $("ticketTitle").value = t.title;
+  $("ticketTier").value = t.package_id;
+  $("ticketSelections").value = t.selections_text;
+  $("ticketScreenshot").value = t.screenshot_url || "";
+  $("saveTicket").textContent = "Update ticket draft";
+}
+
+function clearTicketForm() {
+  editingTicketId = "";
+  $("ticketTitle").value = "";
+  $("ticketTier").value = "regular";
+  $("ticketSelections").value = "";
+  $("ticketScreenshot").value = "";
+  $("saveTicket").textContent = "Save ticket draft";
+}
+
+$("saveTicket").onclick = async () => {
+  try {
+    const data = {
+      packageId: $("ticketTier").value,
+      title: $("ticketTitle").value,
+      selectionsText: $("ticketSelections").value,
+      screenshotUrl: $("ticketScreenshot").value
+    };
+    if (editingTicketId) data.action = "update";
+    await api(editingTicketId
+      ? "/api/admin/tickets/" + encodeURIComponent(editingTicketId)
+      : "/api/admin/tickets", {
+        method: "POST",
+        headers: {"content-type": "application/json"},
+        body: JSON.stringify(data)
+      });
+    alert(editingTicketId ? "Ticket draft updated." : "Ticket draft saved.");
+    clearTicketForm();
+    await loadTickets();
+  } catch (e) {
+    alert(e.message);
+  }
+};
+
+async function changeTicketStatus(id, status) {
+  if (!confirm("Change this ticket status to " + status + "?")) return;
+  try {
+    await api("/api/admin/tickets/" + encodeURIComponent(id), {
+      method: "POST",
+      headers: {"content-type": "application/json"},
+      body: JSON.stringify({status})
+    });
+    await loadTickets();
+  } catch (e) {
+    alert(e.message);
+  }
+}$("year").textContent=new Date().getFullYear();load().catch(e=>$("packages").textContent=e.message);
 </script></body></html>
