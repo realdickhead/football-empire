@@ -38,9 +38,7 @@ async function route(req, env) {
     const packages = await env.DB.prepare(
       "SELECT id,name,price,description FROM packages ORDER BY price"
     ).all();
-    const tickets = await env.DB.prepare(
-      "SELECT id,package_id,title FROM published_tickets WHERE status='published' ORDER BY published_at DESC"
-    ).all();
+
     const results = await env.DB.prepare(
       `SELECT id,tier,ticket_title,ticket_date,screenshot_url,overall_result,published_at
      FROM verified_results
@@ -62,7 +60,6 @@ async function route(req, env) {
     }
     return json({
       packages: packages.results,
-      tickets: tickets.results,
       verifiedResults,
       whatsappSupport: await setting(env, "whatsapp_support_link")
     });
@@ -220,7 +217,7 @@ async function route(req, env) {
     if (!o || String(o.phone || "").trim() !== phone)
       return json({ error: "Order not found or phone number does not match." }, 404);
     delete o.phone;
-    if (o.status === "approved" || o.status === "revoked") {
+    if (o.status === "approved") {
       const access = await env.DB.prepare(
         "SELECT t.id,t.ticket_code,t.title,t.selections_text,t.screenshot_url,t.package_id FROM ticket_access a JOIN published_tickets t ON t.id=a.published_ticket_id WHERE a.order_id=?"
       ).bind(id).first();
