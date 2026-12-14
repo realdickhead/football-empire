@@ -294,9 +294,31 @@ async function route(req, env) {
   }
   if (p.startsWith("/api/admin/")) {
     if (!await admin(req, env)) return json({ error: "Please log in." }, 401);
+    if (p === "/api/admin/test-orders" && method === "POST") {
+      const b = await bodyJSON(req);
+      const name = String(b.customerName || "").trim();
+      const phone = String(b.phone || "").trim();
+      const packageId = String(b.packageId || "");
+      if (!name || name.length > 80)
+        return json({ error: "Enter a test customer name (maximum 80 characters)." }, 400);
+      if (!/^(?:0[17]\\d{8}|254[17]\\d{8}|\\+254[17]\\d{8})$/.test(phone))
+        return json({ error: "Enter a valid Kenyan mobile number." }, 400);
+      if (!["regular", "vip", "vvip"].includes(packageId))
+        return json({ error: "Choose a valid package." }, 400);
+      const pkg = await env.DB.prepare(
+        "SELECT id,price FROM packages WHERE id=?"
+      ).bind(packageId).first();
+      if (!pkg) return json({ error: "Package not found." }, 404);
+      const id = "FE-TEST-" + rand(6).toUpperCase();
+      const stamp = now();
+      await env.DB.prepare(
+        "INSERT INTO orders(id,customer_name,phone,package_id,amount,transaction_code,proof_key,status,ticket_id,created_at,updated_at,is_test) VALUES(?,?,?,?,?,NULL,NULL,'pending',NULL,?,?,1)"
+      ).bind(id, name, phone, packageId, pkg.price, stamp, stamp).run();
+      return json({ id, status: "pending", is_test: 1, packageId, amount: pkg.price });
+    }
     if (p === "/api/admin/orders" && method === "GET") {
       const r = await env.DB.prepare(
-        "SELECT id,customer_name,phone,package_id,amount,transaction_code,status,ticket_id,created_at FROM orders ORDER BY created_at DESC LIMIT 200"
+        "SELECT id,customer_name,phone,package_id,amount,transaction_code,status,ticket_id,created_at,is_test FROM orders ORDER BY created_at DESC LIMIT 200"
       ).all();
       return json(r.results);
     }
